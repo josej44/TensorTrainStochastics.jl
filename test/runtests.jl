@@ -28,6 +28,9 @@ include("helpers.jl")
     @testset "observables" begin
         include("observables/test_observables.jl")
     end
+    @testset "graphs" begin
+        include("graphs/test_ordering.jl")
+    end
     @testset "ReferenceMC" begin
         include("reference/test_reference_mc.jl")
     end

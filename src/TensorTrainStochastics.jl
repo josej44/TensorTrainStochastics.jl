@@ -42,6 +42,10 @@ include("observables/time_correlations.jl")
 include("observables/clusters.jl")
 include("observables/system_description.jl")
 
+# ---- general graphs ----
+include("graphs/ordering.jl")
+include("graphs/instance.jl")
+
 # ---- utils ----
 include("utils.jl")
 
@@ -85,5 +89,8 @@ export energy_function, energy_function_simple, min_energy_config
 export full_tcorr_system, times_correlation_evolution, times_correlation_evolution_exp
 export portion_of_TT, cluster_size_prob
 export system_description, system_description_over_time, system_description_over_time_simple
+
+# general graphs
+export GraphInstance, separator_profile, order_min_frontier, to_original_labels, to_instance_labels
 
 end # module

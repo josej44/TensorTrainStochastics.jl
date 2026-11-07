@@ -38,6 +38,10 @@ Repo: https://github.com/josej44/TensorTrainStochastics.jl
   initial conditions. `src/transitions/`: rates, chain and graph transition operators.
   `src/evolution/`: time evolution and swap steps. `src/observables/`: marginals, correlations,
   energies, time correlations, clusters, bundles. `src/utils.jl`: empty.
+- `src/graphs/`: general graphs, developed separately from the migrated 3-regular code in
+  `src/lattices/` and `src/transitions/graph_builder.jl` (left untouched). Vertex orderings
+  (`separator_profile`, `order_min_frontier`) and `GraphInstance`, which stores the relabelled
+  model, the permutation `order` and the connection matrix after relabelling.
 - `test/runtests.jl` includes one file per domain (`test/<domain>/test_*.jl`).
 - `test/helpers.jl`: brute-force references (enumeration, dense operators, exact
   distributions, `tt_value`, `tt_from_function`, `energy_difference`, …).
@@ -58,6 +62,10 @@ Repo: https://github.com/josej44/TensorTrainStochastics.jl
 - **Update rules** (`build_transition_tensortrain`): `:sequential` (Glauber), `:metropolis`,
   `:zero_temp` (one random site per step, operator (1/N) Σᵢ Wᵢ) and `:parallel` (all sites, Glauber
   with inertia). T_sequential ≈ N · T_parallel. `GraphModel` supports only `:metropolis`.
+- **General graphs**: a `GraphInstance` is relabelled ONCE at construction (default
+  `ordering = :min_frontier`, minimizing `Σₖ 2^min(L_k, R_k)`); everything (Boltzmann, MPO,
+  initial conditions, Monte Carlo) uses `inst.model`, and per-site results go back with
+  `to_original_labels(v, inst)` (`w[order[k]] = v[k]`); inputs go in with `to_instance_labels`.
 - **Spin indices** 1:Q map to physical spins by `σ = x -> 2x - 3` (1 → −1, 2 → +1).
 - **TT cores**: distributions `[left, right, x]`, operators `[left, right, σ, σ_next]`
   (rows sum to 1 over `σ_next`), joint two-time distributions `[left, right, σ₀, σₜ]`.
