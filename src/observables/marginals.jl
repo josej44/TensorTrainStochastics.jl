@@ -37,12 +37,36 @@ end
 
 Magnetizations `⟨σᵢ⟩ = P(xᵢ = 2) - P(xᵢ = 1)` of a single-chain normalized distribution.
 
+Computed directly as one contraction per site, using the difference of the two physical
+slices `B.tensors[k][:, :, 2] - B.tensors[k][:, :, 1]`, instead of getting the two
+marginals `P(xᵢ = 1)`, `P(xᵢ = 2)` separately (as [`full_marginals_system`](@ref) does)
+and subtracting them: since `left`/`right` are already linear in the site-`k` slice,
+`left·T₂·right - left·T₁·right = left·(T₂ - T₁)·right`, halving the number of matrix
+contractions needed.
+
 # Example
 ```julia
 m = full_simple_ev_system(B)
 ```
 """
-full_simple_ev_system(B) = [p[2] - p[1] for p in full_marginals_system(B)]
+function full_simple_ev_system(B)
+    left, right = full_subproducts_system(B)
+    N = length(B.tensors)
+    ev = zeros(Float64, N)
+
+    diff_1 = B.tensors[1][:, :, 2] .- B.tensors[1][:, :, 1]
+    ev[1] = (diff_1 * right[1])[1]
+
+    for k in 2:N-1
+        diff_k = B.tensors[k][:, :, 2] .- B.tensors[k][:, :, 1]
+        ev[k] = (left[k-1] * diff_k * right[k])[1]
+    end
+
+    diff_N = B.tensors[N][:, :, 2] .- B.tensors[N][:, :, 1]
+    ev[N] = (left[N-1] * diff_N)[1]
+
+    return ev
+end
 
 """
     marginal_ev_system(marginal_system) -> Vector{Tuple{Float64,Float64}}
