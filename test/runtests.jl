@@ -31,6 +31,7 @@ include("helpers.jl")
     @testset "graphs" begin
         include("graphs/test_ordering.jl")
         include("graphs/test_graph_boltzmann.jl")
+        include("graphs/test_graph_observables.jl")
     end
     @testset "ReferenceMC" begin
         include("reference/test_reference_mc.jl")

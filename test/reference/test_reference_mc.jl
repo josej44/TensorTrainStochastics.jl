@@ -144,3 +144,36 @@ end
     # exact check of cluster_size_prob_mc on fixed configurations
     @test RMC.cluster_size_prob_mc([1 1; 1 -1; -1 -1; 1 -1], 2) == (2 + 0) / 8   # [1,1,-1,1]: sites 1,2
 end
+
+@testset "graph Monte Carlo = exact dense evolution ($rule)" for rule in (:metropolis, :sequential, :zero_temp)
+    N, Ns = 6, 20_000
+    rng = StableRNG(440)
+    A = add_gaussian_weights(random_3regular(N; rng); rng)
+    g = GraphModel(A, 0.8)
+    configs = all_configs(N, 2)
+    q = [0.2, 0.5, 0.7, 0.9, 0.4, 0.6]                                 # P(σᵢ = +1)
+    p = [prod(x[i] == 2 ? q[i] : 1 - q[i] for i in 1:N) for x in configs]
+    W = dense_graph_rule(g, rule)
+    times = [0, 1, 3, 7, 15, 31, 63]
+    gs = configs[argmin([graph_energy(g, x) for x in configs])]
+    res = RMC.run_monte_carlo_graph(g; times, n_chains = Ns, update_rule = rule,
+                                    initial_probs = q, ground_state = gs, rng = StableRNG(441))
+    E = [graph_energy(g, x) for x in configs]
+    for (r, t) in enumerate(times)
+        pt = (W')^t * p
+        @test abs(res.energy[r] - pt' * E) < 5 * max(res.energy_error[r], 1e-3)
+        mag = [sum(pt[a] * σmap(x[i]) for (a, x) in enumerate(configs)) for i in 1:N]
+        @test max_z(res.magnetization[r, :], mag, Ns) < 5
+        pgs = pt[findfirst(==(gs), configs)]
+        @test abs(res.ground_state_prob[r] - pgs) < 5 * max(sqrt(pgs * (1 - pgs) / Ns), 1e-3)
+    end
+    @test res.times == times && size(res.magnetization) == (length(times), N)
+end
+
+@testset "graph Monte Carlo: arguments" begin
+    g = GraphModel(add_gaussian_weights(random_3regular(4; rng = StableRNG(450)); rng = StableRNG(451)), 1.0)
+    @test_throws ArgumentError RMC.run_monte_carlo_graph(g; times = [0, 1], update_rule = :parallel, n_chains = 2)
+    @test_throws ArgumentError RMC.run_monte_carlo_graph(g; times = [3, 1], n_chains = 2)
+    @test_throws ArgumentError RMC.run_monte_carlo_graph(g; times = [0, 1], initial_probs = [0.5], n_chains = 2)
+    @test RMC.run_monte_carlo_graph(g; times = [0, 2], n_chains = 3).ground_state_prob === nothing
+end

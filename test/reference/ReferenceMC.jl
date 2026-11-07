@@ -8,7 +8,7 @@ validate the tensor-train results. Spins are ±1 integers unless stated otherwis
 module ReferenceMC
 
 using Random, Statistics
-using TensorTrainStochastics: ChainModel, nsites
+using TensorTrainStochastics: ChainModel, GraphModel, nsites
 
 include("parameters.jl")
 include("update_rules.jl")
@@ -16,5 +16,6 @@ include("swap_criteria.jl")
 include("observables.jl")
 include("monte_carlo_general.jl")
 include("notebook_tools.jl")
+include("graph_monte_carlo.jl")
 
 end # module

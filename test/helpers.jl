@@ -126,6 +126,26 @@ function dense_graph_metropolis(g::GraphModel)
     return W
 end
 
+# Dense W_seq = (1/N) Σᵢ Wᵢ on a graph for :metropolis, :sequential (Glauber) or :zero_temp,
+# straight from the definitions (local field hᵢ = A[i,i] + Σⱼ A[i,j] σⱼ, ΔE = 2σᵢhᵢ).
+function dense_graph_rule(g::GraphModel, rule::Symbol)
+    N = nsites(g); configs = all_configs(N, 2)
+    index = Dict(x => a for (a, x) in enumerate(configs))
+    W = zeros(length(configs), length(configs))
+    for (a, x) in enumerate(configs), i in 1:N
+        s = σmap(x[i])
+        h = g.A[i, i] + sum(g.A[i, j] * σmap(x[j]) for j in 1:N if j != i; init = 0.0)
+        ΔE = 2 * s * h
+        p_flip = rule == :metropolis ? min(1.0, exp(-g.β * ΔE)) :
+                 rule == :sequential ? exp(-g.β * s * h) / (2cosh(g.β * h)) :
+                 rule == :zero_temp  ? (ΔE <= 0 ? 1.0 : 0.0) : error("unknown rule $rule")
+        xf = copy(x); xf[i] = 3 - x[i]
+        W[a, index[xf]] += p_flip / N
+        W[a, a] += (1 - p_flip) / N
+    end
+    return W
+end
+
 function boltzmann_exact(g::GraphModel)
     w = [exp(-g.β * graph_energy(g, x)) for x in all_configs(nsites(g), 2)]
     return w ./ sum(w)

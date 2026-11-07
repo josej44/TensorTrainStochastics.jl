@@ -47,6 +47,7 @@ include("graphs/ordering.jl")
 include("graphs/instance.jl")
 include("graphs/compression.jl")
 include("graphs/boltzmann.jl")
+include("graphs/observables.jl")
 
 # ---- utils ----
 include("utils.jl")
@@ -94,5 +95,6 @@ export system_description, system_description_over_time, system_description_over
 
 # general graphs
 export GraphInstance, separator_profile, order_min_frontier, to_original_labels, to_instance_labels
+export edge_correlations
 
 end # module
