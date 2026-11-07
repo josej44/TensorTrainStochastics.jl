@@ -45,6 +45,8 @@ include("observables/system_description.jl")
 # ---- general graphs ----
 include("graphs/ordering.jl")
 include("graphs/instance.jl")
+include("graphs/compression.jl")
+include("graphs/boltzmann.jl")
 
 # ---- utils ----
 include("utils.jl")
