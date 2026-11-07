@@ -42,7 +42,9 @@ Repo: https://github.com/josej44/TensorTrainStochastics.jl
   `src/lattices/` and `src/transitions/graph_builder.jl` (left untouched). Vertex orderings
   (`separator_profile`, `order_min_frontier`) and `GraphInstance`, which stores the relabelled
   model, the permutation `order` and the connection matrix after relabelling;
-  `boltzmann_tt(inst)` (exact sweep TT, `bond` to truncate); observables `edge_correlations`,
+  `boltzmann_tt(inst)` (exact sweep TT, `bond` to truncate; `method = :edges` multiplies the edge
+  factors with compression after each one, for graphs whose separators are too large for the
+  exact sweep, e.g. N = 64 3-regular); observables `edge_correlations`,
   `energy_function_simple(B, inst)`, `min_energy_config(inst)` (exact, min-plus DP).
   Monte Carlo on graphs: `ReferenceMC.run_monte_carlo_graph` (test/reference).
 - `test/runtests.jl` includes one file per domain (`test/<domain>/test_*.jl`).

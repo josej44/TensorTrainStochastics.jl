@@ -86,3 +86,35 @@ end
     W = dense_operator(build_transition_tensortrain(inst.model; bond = 0), 2)
     @test sum(abs, W' * π - π) < 1e-10
 end
+
+@testset "graph boltzmann_tt, method = :edges (N = $N)" for (N, kind) in ((2, :path), (3, :path), (6, :regular), (7, :sparse), (8, :regular))
+    rng = StableRNG(360 + N)
+    adj = kind == :regular ? random_3regular(N; rng) :
+          kind == :sparse  ? random_sparse_graph(N, 0.5; rng) :
+                             [abs(i - j) == 1 ? 1.0 : 0.0 for i in 1:N, j in 1:N]
+    A = add_gaussian_weights(adj; sJ = 1.0, sh = 0.5, rng)
+    inst = GraphInstance(A, 0.9)
+    p = boltzmann_exact(inst.model)
+    # no truncation: exactly exp(-βE), at the exact ranks, same as the sweep
+    Be = boltzmann_tt(inst; method = :edges)
+    @test all(tt_value(Be, x) ≈ exp(-0.9 * graph_energy(inst.model, x)) for x in all_configs(N, 2))
+    @test bond_dims(Be) == unfolding_ranks(p, N) == bond_dims(boltzmann_tt(inst))
+    Bs = boltzmann_tt(inst; method = :edges, beta_scale = -0.5)
+    @test all(tt_value(Bs, x) ≈ exp(0.45 * graph_energy(inst.model, x)) for x in all_configs(N, 2))
+    @test isapprox(normalized_values(boltzmann_tt(inst; method = :edges, bond = 1000)), p; rtol = 1e-10)
+end
+
+@testset "graph boltzmann_tt, method = :edges: truncation" begin
+    rng = StableRNG(370)
+    A = add_gaussian_weights(random_3regular(10; rng); rng)
+    inst = GraphInstance(A, 0.5)
+    p = boltzmann_exact(inst.model)
+    B4 = boltzmann_tt(inst; method = :edges, bond = 4)
+    @test maximum(bond_dims(B4)) <= 4
+    @test isapprox(normalized_values(B4), p; rtol = 0.1)
+    # complete graph K16: the sweep is refused, the edge product is not
+    K16 = GraphInstance(ones(16, 16) ./ 4, 0.3; ordering = :none)
+    @test_throws ArgumentError boltzmann_tt(K16)
+    @test maximum(bond_dims(boltzmann_tt(K16; method = :edges, bond = 8))) <= 8
+    @test_throws ArgumentError boltzmann_tt(inst; method = :product)
+end
