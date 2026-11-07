@@ -122,6 +122,27 @@ end
     _, mP, cP = times_correlation_evolution(A, P0, 4, 16)
     _, mT, cT = times_correlation_evolution(A, TTS._product_tt(P0), 4, 16)
     @test mP ≈ mT && cP ≈ cT
+
+    # times_correlation_evolution_exp: the k-th lag is 2^k - 1 steps of W
+    B0e, p0e = normalized_boltzmann(m), boltzmann_exact(m)
+    k_exp = 4
+    _, moments_e, corrs_e = times_correlation_evolution_exp(A, B0e, k_exp, 16)
+    @test length(moments_e) == length(corrs_e) == k_exp
+    for kk in 1:k_exp
+        s = 2^kk - 1
+        Ws = W^s
+        joint = [p0e[a] * Ws[a, b] for a in eachindex(configs), b in eachindex(configs)]
+        mom = [sum(joint[a, b] * σmap(configs[a][i]) * σmap(configs[b][i]) for a in axes(joint, 1), b in axes(joint, 2)) for i in 1:N]
+        m0 = [sum(joint[a, b] * σmap(configs[a][i]) for a in axes(joint, 1), b in axes(joint, 2)) for i in 1:N]
+        mt = [sum(joint[a, b] * σmap(configs[b][i]) for a in axes(joint, 1), b in axes(joint, 2)) for i in 1:N]
+        @test moments_e[kk] ≈ mom
+        @test corrs_e[kk] ≈ mom .- m0 .* mt
+    end
+    # P0 method works and equals the TT method on the product TT
+    _, mPe, cPe = times_correlation_evolution_exp(A, P0, 4, 16)
+    _, mTe, cTe = times_correlation_evolution_exp(A, TTS._product_tt(P0), 4, 16)
+    @test mPe ≈ mTe && cPe ≈ cTe
+
     @test_throws ArgumentError full_tcorr_system(TensorTrain([rand(1, 1, 3, 3) for _ in 1:N]))
 end
 

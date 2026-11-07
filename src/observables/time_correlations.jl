@@ -119,3 +119,76 @@ end
 
 times_correlation_evolution(A::TensorTrain, P0::Vector{Vector{Float64}}, t::Int, bond::Int; verbose::Bool = false) =
     times_correlation_evolution(A, _product_tt(P0), t, bond; verbose)
+
+"""
+    times_correlation_evolution_exp(A, B0, k, bond; verbose=false) -> (list_B_t, list_of_moments, list_of_correlations)
+
+Like [`times_correlation_evolution`](@ref), but the operator is squared after every lag
+(`A ← A²`, compressed to `bond`), exactly as in [`distribution_b_tt_exp`](@ref). The
+`k`-th saved lag has therefore evolved `σₜ` for `2^k - 1` steps of the original `A`
+(1, 3, 7, …), which reaches long lags quickly. `σ₀` is always drawn from `B0` (e.g. a
+normalized Boltzmann distribution).
+
+# Keywords
+- `verbose::Bool`: show a progress bar.
+
+# Example
+```julia
+B = boltzmann_tt(m); normalize!(B)
+Bs, moments, corrs = times_correlation_evolution_exp(A, B, 10, 8)   # last lag: 1023 steps
+```
+"""
+function times_correlation_evolution_exp(
+    A::TensorTrain,
+    B::TensorTrain,
+    k::Int,
+    bond::Int;
+    verbose::Bool = false
+    )
+
+    # Lag 1: lift B to the joint (σ₀, σ₁), using the original (unsquared) operator
+    B = map(zip(A.tensors, B.tensors)) do (A_i, B_i)
+            @tullio new_[m1, m2, n1, n2, σ, σ_next] := A_i[m1, n1, σ, σ_next] * B_i[m2, n2, σ]
+            @cast _[(m1, m2), (n1, n2), σ, σ_next] := new_[m1, m2, n1, n2, σ, σ_next]
+    end |> TensorTrain
+
+    normalize!(B)
+
+    list_B_t = [B]
+
+    covs_, corrs_ = full_tcorr_system(B)
+    list_of_moments = [covs_]
+    list_of_correlations = [corrs_]
+
+    progress = Progress(k; enabled = verbose)
+    next!(progress)
+    for _ in 2:k
+        # Square the operator BEFORE applying it, so this lag doubles the previous jump
+        A = compose_transitions(A, A)
+        compress!(A; svd_trunc = TruncBond(bond))
+
+        # Time evolution of σₜ (σ₀ is carried along)
+        B = map(zip(A.tensors, B.tensors)) do (A_i, B_i)
+            @tullio new_[m1, m2, n1, n2, σ_0, σ_next] := A_i[m1, n1, σ, σ_next] * B_i[m2, n2, σ_0, σ]
+            @cast _[(m1, m2), (n1, n2), σ_0, σ_next] := new_[m1, m2, n1, n2, σ_0, σ_next]
+        end |> TensorTrain
+
+        normalize_eachmatrix!(B)
+        compress!(B; svd_trunc = TruncBond(bond))
+
+        normalize!(B)
+
+        push!(list_B_t, B)
+
+        covs_, corrs_ = full_tcorr_system(B)
+
+        push!(list_of_moments, covs_)
+        push!(list_of_correlations, corrs_)
+        next!(progress)
+    end
+
+    return list_B_t, list_of_moments, list_of_correlations
+end
+
+times_correlation_evolution_exp(A::TensorTrain, P0::Vector{Vector{Float64}}, k::Int, bond::Int; verbose::Bool = false) =
+    times_correlation_evolution_exp(A, _product_tt(P0), k, bond; verbose)
