@@ -36,4 +36,7 @@ include("helpers.jl")
     @testset "ReferenceMC" begin
         include("reference/test_reference_mc.jl")
     end
+    @testset "ExactGlauber" begin
+        include("reference/test_exact_glauber.jl")
+    end
 end
