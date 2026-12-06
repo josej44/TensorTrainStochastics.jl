@@ -53,7 +53,7 @@ Repo: https://github.com/josej44/TensorTrainStochastics.jl
 - `test/reference/`: `module ReferenceMC`, the Monte Carlo reference (not public API),
   used only to validate TT results; and `module ExactGlauber`, exact references for sequential
   Glauber on the chain with `h = 0` (one- and two-point recurrences, `G(2^k)` by squaring,
-  spectral `C_ii(t, 0)` valid up to `t ~ 2^64`, pure-chain closed forms with Bessel functions)
+  spectral `C_ii(t, 0)` and full propagator `B^t` (`exact_propagator`) valid up to `t ~ 2^64`, pure-chain closed forms with Bessel functions)
   plus dense enumeration for `N ≤ 12` and any `h`. Its slow eigenvalues come from a bidiagonal
   factorization with closed-form pivots (relative accuracy; a Float64 eigensolver can even get
   their sign wrong). `SpecialFunctions` is a test-only dependency (`besselix`).

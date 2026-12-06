@@ -129,6 +129,29 @@ end
     @test isapprox(EG.exact_autocorr(m, Geq, [t3]), EG.exact_autocorr_dense(m, Geq, [t3]); atol = 1e-11)
 end
 
+@testset "ExactGlauber A3: full propagator B^t (N = $N)" for N in (2, 3, 6)
+    rng = StableRNG(535 + N)
+    m = zero_field_chain(N; rng, β = 1.3)
+    B = Matrix(EG.glauber_B(m))
+    for t in (0, 1, 10, 1000)
+        @test isapprox(EG.exact_propagator(m, t), EG._matpow(B, t); atol = 1e-12)
+    end
+    # E[σᵢ(t) σⱼ(0)] against enumeration, from the uniform law and from π
+    W10 = EG.dense_W(m)^10
+    S = EG.dense_spins(N)
+    for (P0, G0) in ((fill(1 / 2^N, 2^N), Matrix(1.0I, N, N)), (EG.dense_pi(m), EG.equilibrium_G(m)))
+        C = [sum(P0[a] * S[a, j] * W10[a, b] * S[b, i] for a in 1:2^N, b in 1:2^N) for i in 1:N, j in 1:N]
+        @test isapprox(EG.exact_propagator(m, 10) * G0, C; atol = 1e-12)
+    end
+    # its diagonal is the autocorrelation from the uniform law, also at huge times and with blocks
+    for mm in (m, ChainModel([12.0, 0.3, 0.0, -10.0, 9.0], zeros(6), 1.5)), t in (7.0, 2.0^40, 2.0^64)
+        n = nsites(mm)
+        @test isapprox(diag(EG.exact_propagator(mm, t)), EG.exact_autocorr(mm, Matrix(1.0I, n, n), [t])[:, 1]; atol = 1e-12)
+    end
+    @test_throws ArgumentError EG.exact_propagator(m, -1)
+    @test_throws ArgumentError EG.exact_propagator(ChainModel(ones(N - 1), fill(0.1, N), 1.0), 1)
+end
+
 @testset "ExactGlauber A3: zero couplings, large βJ and t = 0 edge cases" begin
     # a zero coupling splits the chain into independent blocks
     m = ChainModel([0.7, 0.0, -1.2, 0.4, 0.9], zeros(6), 1.1)

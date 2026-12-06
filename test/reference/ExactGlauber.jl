@@ -20,7 +20,7 @@ using TensorTrainStochastics: ChainModel, nsites
 
 export glauber_coefficients, glauber_X, glauber_B,
        exact_m, exact_G_steps, exact_C, exact_G_squaring,
-       exact_autocorr, exact_autocorr_dense, slow_rate,
+       exact_autocorr, exact_autocorr_dense, exact_propagator, slow_rate,
        equilibrium_G, equilibrium_rho,
        pure_autocorr_quench, pure_G_quench, pure_rho_quench, pure_autocorr_aging,
        pure_autocorr_equilibrium,
@@ -330,6 +330,32 @@ function exact_autocorr_dense(m::ChainModel, G0::AbstractMatrix, ts)
     N <= 1000 || throw(ArgumentError("exact_autocorr_dense is limited to N ≤ 1000"))
     B = Matrix(glauber_B(m))
     return reduce(hcat, [diag(_matpow(B, t) * G0) for t in ts])
+end
+
+"""
+    exact_propagator(m, t) -> Matrix
+
+The full matrix `B^t` (`h = 0`): `(B^t)_ij = E[σᵢ(t) σⱼ(0)]` from the uniform law, and
+`B^t * equilibrium_G(m)` gives the same from `π`. Spectral, like [`exact_autocorr`](@ref), so
+`t` may be huge (`Float64`, e.g. `2.0^64`); entries between independent blocks are 0.
+"""
+function exact_propagator(m::ChainModel, t::Real)
+    _require_h0(m, "exact_propagator")
+    t >= 0 || throw(ArgumentError("t must be ≥ 0, got $t"))
+    N = nsites(m)
+    iszero(t) && return Matrix{Float64}(I, N, N)
+    out = zeros(N, N)
+    for blk in _spectral(m)
+        rg, μ, Q, logd = blk.range, blk.μ, blk.Q, blk.logd
+        f = exp.(Float64(t) .* log1p.(max.(μ ./ N, -1.0)))
+        M = Q * Diagonal(f) * Q'                      # D⁻¹ B^t D on the block
+        # (B^t)[p, q] = (d_p / d_q) M[p, q], in log space (d spans many orders of magnitude)
+        for q in eachindex(rg), p in eachindex(rg)
+            v = M[p, q]
+            iszero(v) || (out[rg[p], rg[q]] = sign(v) * exp(log(abs(v)) + logd[p] - logd[q]))
+        end
+    end
+    return out
 end
 
 """
