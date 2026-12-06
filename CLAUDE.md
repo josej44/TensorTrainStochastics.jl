@@ -36,8 +36,10 @@ Repo: https://github.com/josej44/TensorTrainStochastics.jl
   generic TT operations and inverses (`tt_utilities.jl`).
 - `src/lattices/`: random graph instances. `src/distributions/`: Boltzmann TT, swap ratio,
   initial conditions. `src/transitions/`: rates, chain and graph transition operators.
-  `src/evolution/`: time evolution and swap steps. `src/observables/`: marginals, correlations,
-  energies, time correlations, clusters, bundles. `src/utils.jl`: empty.
+  `src/evolution/`: time evolution, swap steps and `squaring_sequence`. `src/observables/`:
+  marginals, correlations, energies, time correlations and joint laws (`time_correlations.jl`),
+  domain walls (`walls.jl`), stable norms and operator controls (`diagnostics.jl`), clusters,
+  bundles. `src/utils.jl`: empty.
 - `src/graphs/`: general graphs, developed separately from the migrated 3-regular code in
   `src/lattices/` and `src/transitions/graph_builder.jl` (left untouched). Vertex orderings
   (`separator_profile`, `order_min_frontier`) and `GraphInstance`, which stores the relabelled
@@ -87,7 +89,18 @@ Repo: https://github.com/josej44/TensorTrainStochastics.jl
   operator composition is `compose_transitions(A, B)` (A then B).
 - **Inverses** (`inverse_tt`, `inverse_secant_tt`, and through `tt_swap`): iterate until the exact
   relative L2 residual is below `tol = 1e-12` (`maxsteps = 100`, `@warn` otherwise); `steps = n`
-  forces a fixed count. Exact TT norms use left-orthogonalization (`_norm_l2`), not `sqrt(dot)`.
+  forces a fixed count. Exact TT norms use left-orthogonalization (`tt_norm`, also for 4-index
+  operators), not `sqrt(dot)` (TensorTrains' `norm`), which cannot resolve small differences.
+- **Operator powers**: `squaring_sequence(W, K; bond_A)` gives `A_{2^k} ≈ W^(2^k)` for exactly
+  `t = 2^k` (`distribution_b_tt_exp` gives `2^k - 1`), the max bond and the relative discarded
+  weight of each squaring. It rescales every `A_{2^k}` to total mass `Q^N` by default: repeated
+  squaring doubles a mass error of the leading mode at every step (rounding alone reaches
+  `~1e-9` at k = 20). With `bond_A = 0` a `tol` is required.
+- **Joint laws** `(σ(s), σ(t))`: `joint_from_operator(P0, A_t)` (cores `P0_k(x) ⊗ A_k(x, y)`),
+  `apply_to_second`, `input_marginal`/`output_marginal`. `full_tcorr_system` on the normalized
+  joint gives `⟨σᵢ(0)σᵢ(t)⟩` and the connected version; `wall_density(P, m; window)` works for
+  N ≥ 2 and any normalization; `transition_diagnostics(A, m)` gives the four π-weighted controls
+  (stochasticity, stationarity, reversibility, limit) of an approximate `W^t`.
 - **Errors**: invalid input throws `ArgumentError` with a clear message (wrong sizes, Q ≠ 2 where
   only Q = 2 is supported, N = 2 for functions that need N ≥ 3, unknown `update_rule`).
 - **Output**: library functions never print unless `verbose = true`.
@@ -125,6 +138,13 @@ Each has a regression test; details and evidence are in `INVENTORY.md` (CLAUDE.m
 7. **Commit** one feature per commit with Conventional Commits (`feat:`, `fix:`, `refactor:`, `test:`,
    `docs:`, `chore:`); no Manifest, no local paths. Plotting does not go in `src/` (it would make Plots
    a hard dependency): use `examples/` or a package extension.
+
+## Notebooks
+- `notebooks/` (git-excluded) holds the shared environment (`Project.toml`, `Manifest.toml`), the
+  seminar notebooks in `notebooks_seminair/` and the random-bond chain study in
+  `notebooks_blundell_bray/` (`bb_utils.jl`: disorder laws, caching in `data/` with
+  `Serialization`, TT observables; `ENV["BB_QUICK"] = "1"` runs every notebook at tiny sizes).
+  Subfolder notebooks activate `joinpath(@__DIR__, "..")` and include `../../test/reference/…`.
 
 ## Open items
 - `examples/` (plots from `plots.jl`, `plot_two_Ntuples`) not migrated.
