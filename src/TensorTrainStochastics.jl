@@ -89,7 +89,8 @@ export full_subproducts_system, full_marginals_system, full_second_order_margina
 export correlation_next_pairs_simple, second_moment_system, correlation_between_spins_system,
        spatial_correlation
 export energy_function, energy_function_simple, min_energy_config
-export full_tcorr_system, times_correlation_evolution, times_correlation_evolution_exp
+export full_tcorr_system, times_correlation_evolution, times_correlation_evolution_exp,
+       joint_from_operator, apply_to_second, input_marginal, output_marginal
 export portion_of_TT, cluster_size_prob
 export system_description, system_description_over_time, system_description_over_time_simple
 
