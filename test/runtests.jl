@@ -24,6 +24,7 @@ include("helpers.jl")
     end
     @testset "evolution" begin
         include("evolution/test_evolution.jl")
+        include("evolution/test_squaring.jl")
     end
     @testset "observables" begin
         include("observables/test_observables.jl")

@@ -80,7 +80,7 @@ export build_parallel_transition_tt, build_sequential_transition_tt,
        build_transition_tensortrain, parallel_transition_tensor_train
 
 # evolution
-export distribution_b_tt, distribution_b_tt_exp
+export distribution_b_tt, distribution_b_tt_exp, squaring_sequence
 export ConstantSwap, EnergySwap, no_swap, tt_swap
 
 # observables
