@@ -125,8 +125,11 @@ end
 
 Transition operator of one sequential step (a random site is updated):
 `A = (1/N) Σᵢ Wᵢ`, where `Wᵢ` updates site `i` with `transition_rate` and leaves the
-others unchanged. The terms are summed one by one, compressing to bond dimension
-`bond` before and after each sum.
+others unchanged. The terms are summed one by one, compressing before and after each sum
+to at most `bond`, and dropping the singular values that are zero up to rounding (relative
+weight below `1e-14`). The exact operator has bond 5 for any `N`, so for `bond ≥ 5` the result
+is exact to rounding with bond ≤ 5 (with a pure cap, each term would add one to the bond,
+giving `N + 2`).
 
 Only `Q = 2` is supported (the identity cores are hard-coded); other values throw an
 `ArgumentError`.
@@ -204,21 +207,24 @@ function build_sequential_transition_tt(transition_rate, model::ChainModel, bond
         return TensorTrain(tt_i)
     end
 
+    # cap at `bond` and drop the numerically zero singular values: a pure cap keeps them, and
+    # every new term then adds one to the bond (N + 2 instead of 5)
+    trunc = TruncBondThresh(bond, 1e-14)
     tensors = transition_event(1, model, transition_rate)
 
     # Compress the first event right away
-    compress!(tensors, svd_trunc = TruncBond(bond))
+    compress!(tensors, svd_trunc = trunc)
 
     for i in 2:N
         tt_i = transition_event(i, model, transition_rate)
 
         # Compress the new event BEFORE adding it
-        compress!(tt_i, svd_trunc = TruncBond(bond))
+        compress!(tt_i, svd_trunc = trunc)
 
         tensors += tt_i
 
         # Compress after each sum
-        compress!(tensors, svd_trunc = TruncBond(bond))
+        compress!(tensors, svd_trunc = trunc)
     end
 
     divide_by_constant!(tensors, N)

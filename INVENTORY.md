@@ -135,6 +135,16 @@ Notes:
   left-orthogonalized copy of `B` (in an ill-conditioned gauge the residual itself stalls at ≈ eps·∏cond).
   Tests now use StableRNGs so every Julia version runs the same instances.
 
+- **J. The sequential builders kept numerically zero singular values.** `build_sequential_transition_tt`
+  (`:sequential`, `:metropolis`, `:zero_temp`) sums the N single-site terms with `compress!(…; TruncBond(bond))`,
+  a pure cap. The exact operator has bond 5 for any N, but the SVDs keep the singular values at rounding level,
+  so every term added one to the bond: N + 2 whenever `bond > 5` (the default `bond = 5` was unaffected).
+  The operator was right; the cost was not: the first squaring `W∘W` has bond (N + 2)², so
+  `squaring_sequence` cost O(N⁷) (N = 32, bond_A = 8, K = 8: 831 s against 7 s at N = 16) and needed
+  ≈ 39 GB of cores at N = 64. Found running the Blundell–Bray notebooks (`bond = 64`). Fix: `TruncBondThresh(bond, 1e-14)`,
+  which also drops relative weight below 1e-14 (operator unchanged to ≈ 2e-15). Test: bond ≤ 5 for N up to 32
+  and every sequential rule, and equality with the dense operator.
+
 **Planned tests for A and B (exact enumeration, small N, e.g. N = 3):** one Metropolis swap step must leave
 π_β₁ ⊗ π_β₂ invariant.
 - ReferenceMC: build the exact 2^N × 2^N two-replica swap kernel from the acceptance rule in

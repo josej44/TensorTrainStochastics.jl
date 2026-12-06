@@ -93,7 +93,7 @@ Repo: https://github.com/josej44/TensorTrainStochastics.jl
 - **Output**: library functions never print unless `verbose = true`.
 
 ## Bugs fixed during the migration
-Each has a regression test; details and evidence are in `INVENTORY.md` (CLAUDE.md list 1–10, §1.5 A–I).
+Each has a regression test; details and evidence are in `INVENTORY.md` (CLAUDE.md list 1–10, §1.5 A–J).
 - 1 `distribution_b_tt` default `swapfun`; 2 undefined `threshold_eraser`; 3, 4, 10 the params
   bags (replaced by models); 5 `full_tcorr_system` used ⟨σₜ⟩²; 6 `times_correlation_evolution`
   merged; 7 Q == 2 asserted in the sequential builder; 8 MC `glauber_transition_rate` kept in
@@ -101,7 +101,7 @@ Each has a regression test; details and evidence are in `INVENTORY.md` (CLAUDE.m
 - A MC Metropolis swap sign inverted; B `EnergySwap` used a(x,y) instead of a(y,x); C
   `cluster_size_prob(B, N)`; D `sample_boltzmann_ising` missing β; E `Base.:*` piracy → `hadamard`;
   F Q = 2 assertions; G unconditional printing; H isolated graph sites; I fixed-step inverses
-  (CI failure on 1.10).
+  (CI failure on 1.10); J sequential builders kept zero singular values (bond N + 2 instead of 5).
 - Past results affected by bug A (Metropolis swap in the MC code) are listed in `INVENTORY.md`.
 
 ## Adding new features

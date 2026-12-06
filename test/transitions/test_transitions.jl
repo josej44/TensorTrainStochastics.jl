@@ -51,6 +51,16 @@ end
     end
 end
 
+@testset "sequential builders: bond stays 5 for any N (bug J)" begin
+    # with a pure bond cap the numerically zero singular values were kept and the bond was N + 2
+    for N in (2, 3, 8, 32), (rule, rate) in RULES
+        m = random_chain_model(N; rng = StableRNG(26 + N), β = 1.1)
+        W = build_transition_tensortrain(m; update_rule = rule, bond = 64)
+        @test maximum(size(c, 2) for c in W) <= 5
+        N <= 8 && @test isapprox(dense_operator(W, 2), dense_sequential(rate, m); atol = 1e-13)
+    end
+end
+
 @testset "builder argument errors" begin
     m = random_chain_model(3; rng = StableRNG(25))
     @test_throws ArgumentError build_sequential_transition_tt(glauber_transition_rate, m, 5, 3)
