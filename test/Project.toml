@@ -8,6 +8,10 @@ TensorTrains = "89893e69-996d-40b1-ba32-8ff5f34c0dd5"
 Test = "8dfed614-e22c-5e08-85e1-65c5234f0b40"
 
 [compat]
+LinearAlgebra = "1"
+Random = "1"
 SpecialFunctions = "2"
 StableRNGs = "1"
+Statistics = "1"
 TensorTrains = "0.14"
+Test = "1"
