@@ -30,6 +30,7 @@ include("helpers.jl")
         include("observables/test_observables.jl")
         include("observables/test_joint.jl")
         include("observables/test_walls.jl")
+        include("observables/test_diagnostics.jl")
     end
     @testset "graphs" begin
         include("graphs/test_ordering.jl")
