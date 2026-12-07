@@ -95,7 +95,9 @@ Repo: https://github.com/josej44/TensorTrainStochastics.jl
   `t = 2^k` (`distribution_b_tt_exp` gives `2^k - 1`), the max bond and the relative discarded
   weight of each squaring. It rescales every `A_{2^k}` to total mass `Q^N` by default: repeated
   squaring doubles a mass error of the leading mode at every step (rounding alone reaches
-  `~1e-9` at k = 20). With `bond_A = 0` a `tol` is required.
+  `~1e-9` at k = 20). With `bond_A = 0` a `tol` is required. `logmass[k]` is the log mass
+  (relative to `Q^N`) before that rescaling. `row_correction = true, stationary = π` adds
+  `(1 - f(x)) π(y)` after each compression (rows sum to 1) and recompresses from `3b + 2` to `b`.
 - **Joint laws** `(σ(s), σ(t))`: `joint_from_operator(P0, A_t)` (cores `P0_k(x) ⊗ A_k(x, y)`),
   `apply_to_second`, `input_marginal`/`output_marginal`. `full_tcorr_system` on the normalized
   joint gives `⟨σᵢ(0)σᵢ(t)⟩` and the connected version; `wall_density(P, m; window)` works for

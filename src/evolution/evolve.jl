@@ -181,8 +181,9 @@ end
 _max_bond(A) = length(A) == 1 ? 1 : maximum(size(A[k], 2) for k in 1:length(A)-1)
 
 """
-    squaring_sequence(A, K; bond_A, tol=nothing, renormalize=true, on_step=nothing,
-                      keep=(on_step === nothing)) -> (operators, maxbond, discarded)
+    squaring_sequence(A, K; bond_A, tol=nothing, renormalize=true, row_correction=false,
+                      stationary=nothing, on_step=nothing, keep=(on_step === nothing))
+        -> (operators, maxbond, discarded, logmass)
 
 Operators `A_{2^k} ≈ W^(2^k)`, `k = 0, …, K`, for the one-step transition operator `A = W`
 (4-index cores `[left, right, σ, σ_next]`): `A_{2^0} = A` and
@@ -201,11 +202,22 @@ mode: once `W^t ≈ 1 πᵀ`, a relative mass error `ε` becomes `2ε` at the ne
 rounding alone grows like `2^k · eps` (`~1e-9` at `k = 20`, `~1e3` at `k = 64`). With
 `renormalize = true` every `A_{2^k}` (k ≥ 1) is rescaled by a scalar so that its total mass
 `Σ_{x,y} A(x, y)` is `Q^N`, the mass of a stochastic matrix, which removes that drift.
+`logmass` records the mass before that rescaling.
+
+**Row correction.** With `row_correction = true` and the stationary law `stationary = π`
+(a 3-index tensor train, e.g. `boltzmann_tt(m)`; it is normalized internally), after every
+compression `A ← A + (1 - f(x)) π(y)` with `f(x) = Σ_y A(x, y)`, so that every row sums to 1
+(the stationarity error becomes `πA - π + (Σₓ π(x)(1 - f(x))) π`). The correction raises the
+bond from `b` to `3b + 2`, so the result is compressed again (same `bond_A` and `tol`): the
+rows then sum to 1 up to that second, much smaller, compression. The correction does not
+respect detailed balance unless `f` is constant.
 
 # Keywords
 - `bond_A::Integer`: maximum bond of every `A_{2^k}`.
 - `tol`: relative singular-value threshold (`nothing`: bond cap only).
 - `renormalize::Bool`: rescale every squared operator to total mass `Q^N` (see above).
+- `row_correction::Bool`: add the row correction after every compression (needs `stationary`).
+- `stationary`: the law `π` used by the row correction.
 - `on_step`: function `(k, A_k) -> nothing` called for every `k` (including `k = 0`), to
   compute observables without storing all the operators.
 - `keep::Bool`: store the operators (default: only when no `on_step` is given).
@@ -214,49 +226,80 @@ rounding alone grows like `2^k · eps` (`~1e-9` at `k = 20`, `~1e3` at `k = 64`)
 A NamedTuple with
 - `operators`: `[A_{2^0}, …, A_{2^K}]` (empty if `keep = false`);
 - `maxbond[k+1]`: maximum bond of `A_{2^k}`;
-- `discarded[k+1]`: relative discarded weight of the compression that produced `A_{2^k}`,
-  `sqrt(Σ_cuts Σ_discarded λ² / Σ λ²)`, an estimate of `‖A_{2^k} - A_{2^(k-1)}²‖ / ‖A_{2^(k-1)}²‖`
-  (`0` for `k = 0`).
+- `discarded[k+1]`: relative discarded weight of the compression that produced `A_{2^k}`
+  from the square, `sqrt(Σ_cuts Σ_discarded λ² / Σ λ²)`, an estimate of
+  `‖A_{2^k} - A_{2^(k-1)}²‖ / ‖A_{2^(k-1)}²‖` (`0` for `k = 0`; the recompression after a
+  row correction is not included);
+- `logmass[k+1]`: `log(Σ_{x,y} A_{2^k}(x, y) / Q^N)` after compression (and row correction)
+  but before the rescaling to mass `Q^N`: the mass drift that `renormalize` removes at step `k`.
 
 # Example
 ```julia
 W = build_transition_tensortrain(m; update_rule = :sequential, bond = 64)
 seq = squaring_sequence(W, 20; bond_A = 24)
 seq.operators[end]          # ≈ W^(2^20)
+seq = squaring_sequence(W, 20; bond_A = 24, row_correction = true, stationary = boltzmann_tt(m))
 ```
 """
 function squaring_sequence(A::TensorTrain{F,4}, K::Integer; bond_A::Integer, tol = nothing,
-                           renormalize::Bool = true, on_step = nothing,
+                           renormalize::Bool = true, row_correction::Bool = false,
+                           stationary = nothing, on_step = nothing,
                            keep::Bool = (on_step === nothing)) where F
     K >= 0 || throw(ArgumentError("K must be ≥ 0, got $K"))
     bond_A >= 0 || throw(ArgumentError("bond_A must be ≥ 0, got $bond_A"))
     tol === nothing || tol >= 0 || throw(ArgumentError("tol must be ≥ 0, got $tol"))
     bond_A == 0 && tol === nothing &&
         throw(ArgumentError("bond_A = 0 (no cap) needs a tol, e.g. tol = 1e-14; otherwise the bond squares at every step"))
+    N = length(A)
+    Q = size(A[1], 3)
+    πs = nothing
+    if row_correction
+        stationary isa TensorTrain || throw(ArgumentError("row_correction = true needs the stationary law as a 3-index tensor train, e.g. stationary = boltzmann_tt(m)"))
+        (length(stationary) == N && size(stationary[1], 3) == Q && ndims(stationary[1]) == 3) ||
+            throw(ArgumentError("stationary must be a 3-index tensor train with $N sites and Q = $Q"))
+        πs = deepcopy(stationary); normalize!(πs)
+    end
+    thr = tol === nothing ? 0.0 : Float64(tol)
+    logQN = N * log(float(Q))
 
     Ak = deepcopy(A)
     operators = typeof(Ak)[]
     maxbond = Int[]
     discarded = Float64[]
-    function record(k, Ak, d)
+    logmass = Float64[]
+    function record(k, Ak, d, lm)
         push!(maxbond, _max_bond(Ak))
         push!(discarded, d)
+        push!(logmass, lm)
         keep && push!(operators, Ak)
         on_step === nothing || on_step(k, Ak)
         return nothing
     end
+    _logmass(B) = log(abs(normalization(B))) - logQN
 
-    record(0, Ak, 0.0)
+    record(0, Ak, 0.0, _logmass(Ak))
     for k in 1:K
         Ak = compose_transitions(Ak, Ak)
         normalize_eachmatrix!(Ak)
-        trunc = _RecordingTrunc(bond_A, tol === nothing ? 0.0 : Float64(tol), 0.0)
+        trunc = _RecordingTrunc(bond_A, thr, 0.0)
         _compress_lq!(Ak, trunc)
+        if row_correction                               # rows sum to 1, then back to bond_A
+            Ak = _row_correct(Ak, πs)
+            normalize_eachmatrix!(Ak)
+            _compress_lq!(Ak, _RecordingTrunc(bond_A, thr, 0.0))
+        end
+        lm = _logmass(Ak)
         if renormalize                                  # total mass Q^N, as for a stochastic matrix
             normalize!(Ak)
-            multiply_by_constant!(Ak, float(size(Ak[1], 3))^length(Ak))
+            multiply_by_constant!(Ak, float(Q)^N)
         end
-        record(k, Ak, sqrt(trunc.discarded2))
+        record(k, Ak, sqrt(trunc.discarded2), lm)
     end
-    return (operators = operators, maxbond = maxbond, discarded = discarded)
+    return (operators = operators, maxbond = maxbond, discarded = discarded, logmass = logmass)
+end
+
+# A + (1 - f(x)) π(y), f(x) = Σ_y A(x, y): every row of the result sums to 1 (π normalized).
+function _row_correct(A::TensorTrain{F,4}, π::TensorTrain{G,3}) where {F,G}
+    f = input_marginal(A)
+    return A + _outer_operator(identity_tensor_train(f) - f, π)
 end
