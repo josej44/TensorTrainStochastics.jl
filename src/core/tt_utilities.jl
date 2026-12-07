@@ -430,3 +430,15 @@ function inverse_secant_tt(B, bond; tol::Real = 1e-12, maxsteps::Int = 100, step
 
     return X
 end
+
+# Operator P(x) Q(y) from two 3-index TTs.
+function _outer_operator(P::TensorTrain{F,3}, Q::TensorTrain{G,3}) where {F,G}
+    cores = map(zip(P.tensors, Q.tensors)) do (p, q)
+        @tullio s[i, k, i2, k2, x, y] := p[i, i2, x] * q[k, k2, y]
+        reshape(s, size(p, 1) * size(q, 1), size(p, 2) * size(q, 2), size(p, 3), size(q, 3))
+    end
+    return TensorTrain(cores; z = P.z * Q.z)
+end
+
+# Sᵀ(x, y) = S(y, x): exchange the two physical indices of every core.
+_transpose_operator(S::TensorTrain{F,4}) where F = TensorTrain([permutedims(c, (1, 2, 4, 3)) for c in S.tensors]; z = S.z)

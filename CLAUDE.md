@@ -99,8 +99,10 @@ Repo: https://github.com/josej44/TensorTrainStochastics.jl
 - **Joint laws** `(σ(s), σ(t))`: `joint_from_operator(P0, A_t)` (cores `P0_k(x) ⊗ A_k(x, y)`),
   `apply_to_second`, `input_marginal`/`output_marginal`. `full_tcorr_system` on the normalized
   joint gives `⟨σᵢ(0)σᵢ(t)⟩` and the connected version; `wall_density(P, m; window)` works for
-  N ≥ 2 and any normalization; `transition_diagnostics(A, m)` gives the four π-weighted controls
-  (stochasticity, stationarity, reversibility, limit) of an approximate `W^t`.
+  N ≥ 2 and any normalization; `transition_diagnostics(A, m; initial)` gives scale-invariant
+  controls of an approximate `W^t` for a run from `P0` (`:uniform`, `:equilibrium`, product law):
+  `E1` row-sum spread under `P0`, `E2` stationarity, `E3` reversibility (`R = πA`), `E4`
+  `‖P0A/m̄ - π‖/‖π‖`, and `logm = log Σ P0 f` apart.
 - **Errors**: invalid input throws `ArgumentError` with a clear message (wrong sizes, Q ≠ 2 where
   only Q = 2 is supported, N = 2 for functions that need N ≥ 3, unknown `update_rule`).
 - **Output**: library functions never print unless `verbose = true`.
