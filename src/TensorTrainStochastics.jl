@@ -51,6 +51,9 @@ include("graphs/compression.jl")
 include("graphs/boltzmann.jl")
 include("graphs/observables.jl")
 
+# ---- exact results (submodule; its own `using` lines are inside it) ----
+include("exact/ExactGlauber.jl")
+
 # ---- utils ----
 include("utils.jl")
 
@@ -101,5 +104,8 @@ export system_description, system_description_over_time, system_description_over
 # general graphs
 export GraphInstance, separator_profile, order_min_frontier, to_original_labels, to_instance_labels
 export edge_correlations
+
+# exact results for the zero-field chain (submodule: only its name is exported)
+export ExactGlauber
 
 end # module

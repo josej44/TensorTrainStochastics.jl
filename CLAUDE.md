@@ -53,12 +53,15 @@ Repo: https://github.com/josej44/TensorTrainStochastics.jl
 - `test/helpers.jl`: brute-force references (enumeration, dense operators, exact
   distributions, `tt_value`, `tt_from_function`, `energy_difference`, …).
 - `test/reference/`: `module ReferenceMC`, the Monte Carlo reference (not public API),
-  used only to validate TT results; and `module ExactGlauber`, exact references for sequential
-  Glauber on the chain with `h = 0` (one- and two-point recurrences, `G(2^k)` by squaring,
+  used only to validate TT results; and `ExactGlauber.jl`, now only an alias that keeps the old
+  `include` path working for tests and notebooks.
+- `src/exact/ExactGlauber.jl`: the submodule `TensorTrainStochastics.ExactGlauber` (the package
+  exports only the name `ExactGlauber`; the submodule keeps its own `using` lines). Exact results
+  for sequential Glauber on the chain with `h = 0` (one- and two-point recurrences, `G(2^k)` by squaring,
   spectral `C_ii(t, 0)` and full propagator `B^t` (`exact_propagator`) valid up to `t ~ 2^64`, pure-chain closed forms with Bessel functions)
   plus dense enumeration for `N ≤ 12` and any `h`. Its slow eigenvalues come from a bidiagonal
   factorization with closed-form pivots (relative accuracy; a Float64 eigensolver can even get
-  their sign wrong). `SpecialFunctions` is a test-only dependency (`besselix`).
+  their sign wrong). `SpecialFunctions` (`besselix`) is a package dependency because of it.
 
 ## API conventions
 - **Models.** `ChainModel(J, h, β)` (open chain, `length(J) == N-1`) and `GraphModel(A, β)`
