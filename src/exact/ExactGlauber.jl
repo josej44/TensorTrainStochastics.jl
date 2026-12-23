@@ -17,8 +17,12 @@ or qualified names (`ExactGlauber.exact_m`).
 module ExactGlauber
 
 using LinearAlgebra
+using Random
+using Statistics: std
 using SpecialFunctions: besselix
-using ..TensorTrainStochastics: ChainModel, nsites
+using ..TensorTrainStochastics: ChainModel, central_window
+# methods for exact laws are added to these generic functions of the package
+import ..TensorTrainStochastics: nsites, wall_density, spatial_correlation
 
 export glauber_coefficients, glauber_X, glauber_B,
        exact_m, exact_G_steps, exact_C, exact_G_squaring,
@@ -28,6 +32,13 @@ export glauber_coefficients, glauber_X, glauber_B,
        pure_autocorr_equilibrium,
        dense_spins, dense_W, dense_power, dense_pi, dense_product_law,
        dense_magnetization, dense_G, dense_C
+# B: exact laws (Pfaffian mixtures), one-time observables, full law, domains, walls, distances
+export GlauberLaw, ncomponents, zero_field_chain,
+       uniform_law, product_law, config_law, gibbs_law, evolve_law,
+       magnetization, pair_correlations, correlation, energy, wall_profile, wall_density,
+       spatial_correlation,
+       config_prob, config_logprob, sample_config, segment_prob, equilibrium_logprob,
+       domain_size_distribution, wall_number_distribution, tv_distance, kl_divergence
 
 _require_h0(m, f) = all(iszero, m.h) ||
     throw(ArgumentError("$f needs zero fields (h = 0); this model has nonzero h"))
@@ -602,5 +613,9 @@ function dense_C(P0::AbstractVector, Wt::AbstractMatrix)
     S = dense_spins(round(Int, log2(length(P0))))
     return Matrix(((P0 .* S)' * Wt * S)')
 end
+
+include("laws.jl")
+include("pfaffian.jl")
+include("domains.jl")
 
 end # module

@@ -42,5 +42,6 @@ include("helpers.jl")
     end
     @testset "ExactGlauber" begin
         include("reference/test_exact_glauber.jl")
+        include("exact/test_exact_laws.jl")
     end
 end
