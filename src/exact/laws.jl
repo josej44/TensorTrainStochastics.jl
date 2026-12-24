@@ -24,6 +24,13 @@ sum). Built with [`uniform_law`](@ref), [`product_law`](@ref), [`config_law`](@r
 Fields: `N` (sites), `w` (weights, `real(sum(w)) = 1`), `X` (`(N+1) × (N+1)` antisymmetric
 matrices, index 1 is a ghost spin `+1`), `half` (only the nodes with `θ ≥ 0` of one discrete
 stage are stored, with doubled weights; observables take the real part).
+
+# Example
+```julia
+m = zero_field_chain([1.0, -0.5, 2.0], 1.2)
+law = evolve_law(uniform_law(4), m, 100)
+ncomponents(law), magnetization(law)
+```
 """
 struct GlauberLaw
     N::Int
@@ -38,6 +45,11 @@ nsites(law::GlauberLaw) = law.N
     ncomponents(law) -> Int
 
 Number of Pfaffian components of the mixture `law`.
+
+# Example
+```julia
+ncomponents(evolve_law(uniform_law(8), zero_field_chain(ones(7), 1.0), 2^20))
+```
 """
 ncomponents(law::GlauberLaw) = length(law.w)
 
@@ -92,6 +104,11 @@ end
     uniform_law(N) -> GlauberLaw
 
 The uniform law on the `2^N` configurations (infinite-temperature start).
+
+# Example
+```julia
+law0 = uniform_law(16)
+```
 """
 uniform_law(N::Integer) = product_law(zeros(N))
 
@@ -99,6 +116,11 @@ uniform_law(N::Integer) = product_law(zeros(N))
     config_law(σ) -> GlauberLaw
 
 The law concentrated on the configuration `σ` (entries ±1).
+
+# Example
+```julia
+law0 = config_law([1, 1, -1, 1])                          # deterministic start
+```
 """
 function config_law(σ::AbstractVector{<:Integer})
     all(s -> s == 1 || s == -1, σ) || throw(ArgumentError("σ must have entries ±1"))
@@ -110,6 +132,12 @@ end
 
 The Gibbs law of `model` (`h = 0`, any couplings and β): a start at another temperature or
 with other couplings than those of the dynamics.
+
+# Example
+```julia
+law0 = gibbs_law(zero_field_chain(ones(15), 0.2))         # equilibrium at β = 0.2
+law = evolve_law(law0, zero_field_chain(ones(15), 2.0), 1600)
+```
 """
 function gibbs_law(model::ChainModel)
     _require_h0(model, "gibbs_law")

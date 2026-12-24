@@ -82,6 +82,12 @@ end
 
 `a⁻ᵢ` and `a⁺ᵢ` (`a⁻₁ = a⁺_N = 0`), such that `tanh(β h_locᵢ(σ)) = a⁻ᵢ σᵢ₋₁ + a⁺ᵢ σᵢ₊₁`
 for every configuration when `h = 0`.
+
+# Example
+```julia
+m = zero_field_chain([1.0, -0.5, 2.0], 1.2)
+am, ap = glauber_coefficients(m)
+```
 """
 function glauber_coefficients(m::ChainModel)
     _require_h0(m, "glauber_coefficients")
@@ -93,6 +99,11 @@ end
     glauber_X(m) -> Tridiagonal
 
 `X` with `X[i,i-1] = a⁻ᵢ`, `X[i,i+1] = a⁺ᵢ`, `X[i,i] = -1` (`dm/dτ = X m` in continuous time).
+
+# Example
+```julia
+X = glauber_X(zero_field_chain([1.0, -0.5, 2.0], 1.2))    # dm/dτ = X m, τ in sweeps
+```
 """
 function glauber_X(m::ChainModel)
     am, ap = glauber_coefficients(m)
@@ -103,6 +114,12 @@ end
     glauber_B(m) -> Tridiagonal
 
 One-step propagator of the magnetizations, `B = I + X/N` (`m(t+1) = B m(t)`).
+
+# Example
+```julia
+B = glauber_B(zero_field_chain([1.0, -0.5, 2.0], 1.2))
+B * fill(0.5, 4)                                          # m after one step
+```
 """
 function glauber_B(m::ChainModel)
     N = nsites(m)
@@ -118,6 +135,12 @@ end
     exact_m(m, m0, ts) -> Matrix
 
 Magnetizations `m(t) = B^t m0` at the (sorted) step counts `ts`, as an `N × length(ts)` matrix.
+
+# Example
+```julia
+m = zero_field_chain(randn(15), 1.0)
+exact_m(m, fill(0.8, 16), [0, 16, 160])                   # 16 × 3
+```
 """
 function exact_m(m::ChainModel, m0::AbstractVector, ts)
     _check_times(ts)
@@ -156,6 +179,13 @@ end
 
 Equal-time correlations `G_ij(t) = E[σᵢ(t) σⱼ(t)]` at the sorted step counts `ts`, from `G0`,
 step by step (`O(N²)` per step; only the requested times are kept).
+
+# Example
+```julia
+using LinearAlgebra
+m = zero_field_chain(randn(15), 1.0)
+Gs = exact_G_steps(m, Matrix(1.0I, 16, 16), [16, 160])    # from the uniform law
+```
 """
 function exact_G_steps(m::ChainModel, G0::AbstractMatrix, ts)
     _check_times(ts)
@@ -178,6 +208,14 @@ end
 
 Two-time correlations `C_ij(s + ℓ, s) = E[σᵢ(s+ℓ) σⱼ(s)] = (B^ℓ G(s))_ij` for the sorted
 lags `ℓ ∈ lags`, given `Gs = G(s)`.
+
+# Example
+```julia
+using LinearAlgebra
+m = zero_field_chain(randn(15), 1.0)
+G = only(exact_G_steps(m, Matrix(1.0I, 16, 16), [160]))
+Cs = exact_C(m, G, [0, 10, 100])                          # C(160 + ℓ, 160)
+```
 """
 function exact_C(m::ChainModel, Gs::AbstractMatrix, lags)
     _check_times(lags)
@@ -199,6 +237,13 @@ end
 `G(t)` at `t = 2^k`, `k = 0, …, kmax`. The recurrence is affine in the entries `i < j`,
 `g(t+1) = T g(t) + c`, so the augmented matrix `[T c; 0 1]` is squared `kmax` times.
 Cost `O(K³)` per squaring with `K = N(N-1)/2`: limited to `N ≤ 64`.
+
+# Example
+```julia
+using LinearAlgebra
+Gs = exact_G_squaring(zero_field_chain(randn(15), 1.0), Matrix(1.0I, 16, 16), 20)
+Gs[end]                                                   # G(2^20)
+```
 """
 function exact_G_squaring(m::ChainModel, G0::AbstractMatrix, kmax::Integer)
     N = nsites(m)
@@ -362,6 +407,13 @@ end
 
 Same as [`exact_autocorr`](@ref) with `B^t` by repeated squaring of the dense `B`
 (cross-check; integer `t`, `N ≤ 1000`).
+
+# Example
+```julia
+using LinearAlgebra
+m = zero_field_chain(randn(15), 1.0); G0 = Matrix(1.0I, 16, 16)
+exact_autocorr_dense(m, G0, [0, 10, 100]) ≈ exact_autocorr(m, G0, [0, 10, 100])
+```
 """
 function exact_autocorr_dense(m::ChainModel, G0::AbstractMatrix, ts)
     N = nsites(m)
@@ -415,6 +467,11 @@ end
     slow_rate(m) -> Float64
 
 Rate of the slowest mode of `B`, `-N log1p(μ_max/N)`, in sweeps⁻¹ (`h = 0`).
+
+# Example
+```julia
+slow_rate(zero_field_chain([1.0, 3.0, 1.0], 2.0))          # per sweep
+```
 """
 function slow_rate(m::ChainModel)
     _require_h0(m, "slow_rate")
@@ -430,6 +487,11 @@ end
     equilibrium_G(m) -> Matrix
 
 `G^eq_ij = Π_{k=i}^{j-1} tanh(β J_k)` (`h = 0`).
+
+# Example
+```julia
+G = equilibrium_G(zero_field_chain([1.0, -0.5, 2.0], 1.2))
+```
 """
 function equilibrium_G(m::ChainModel)
     _require_h0(m, "equilibrium_G")
@@ -450,6 +512,11 @@ end
     equilibrium_rho(m) -> Float64
 
 Equilibrium density of unsatisfied bonds, `mean((1 - tanh(β|Jᵢ|))/2)` (`h = 0`).
+
+# Example
+```julia
+equilibrium_rho(zero_field_chain(ones(99), 1.0))
+```
 """
 function equilibrium_rho(m::ChainModel)
     _require_h0(m, "equilibrium_rho")
@@ -486,6 +553,11 @@ end
 
 `A(τ, 0) = e^{-τ} Σ_k ηᵢ^{|k|} I_k(γτ)`, `ηᵢ = tanh(βᵢ J)`: quench from equilibrium at `βᵢ`
 (`βᵢ = 0`: uniform start, `e^{-τ} I₀(γτ)`).
+
+# Example
+```julia
+pure_autocorr_quench(10.0; β = 1.0, J = 1.0)               # from the uniform law
+```
 """
 function pure_autocorr_quench(τ; β, J, βi = 0.0)
     _check_pure(β, J, τ)
@@ -497,6 +569,11 @@ end
     pure_autocorr_equilibrium(τ; β, J)
 
 Stationary autocorrelation `A_eq(τ) = e^{-τ} Σ_k η^{|k|} I_k(γτ)`.
+
+# Example
+```julia
+[pure_autocorr_equilibrium(τ; β = 1.0, J = 1.0) for τ in (0.0, 1.0, 10.0)]
+```
 """
 pure_autocorr_equilibrium(τ; β, J) = pure_autocorr_quench(τ; β, J, βi = β)
 
@@ -528,6 +605,11 @@ end
 
 `G_r(τ) = η^r - e^{-2τ} Σ_{k≥1} η^k [I_{r-k}(2γτ) - I_{r+k}(2γτ)]` after a quench from the
 uniform law (`G₀ = 1`).
+
+# Example
+```julia
+pure_G_quench(3, 50.0; β = 1.0, J = 1.0)
+```
 """
 function pure_G_quench(r::Integer, τ; β, J)
     _check_pure(β, J, τ)
@@ -539,6 +621,11 @@ end
     pure_rho_quench(τ; β, J)
 
 Wall density after a quench from the uniform law, `ρ(τ) = (1 - G₁(τ))/2`.
+
+# Example
+```julia
+pure_rho_quench(100.0; β = 2.0, J = 1.0)
+```
 """
 pure_rho_quench(τ; β, J) = (1 - pure_G_quench(1, τ; β, J)) / 2
 
@@ -547,6 +634,11 @@ pure_rho_quench(τ; β, J) = (1 - pure_G_quench(1, τ; β, J)) / 2
 
 `A(τ_s + τ, τ_s) = e^{-τ} Σ_{k∈Z} G_{|k|}(τ_s) I_k(γτ)` after a quench from the uniform law.
 Cost grows like `sqrt(τ) · sqrt(τ + τ_s)`.
+
+# Example
+```julia
+pure_autocorr_aging(100.0, 10.0; β = 1.0, J = 1.0)        # A(110, 100)
+```
 """
 function pure_autocorr_aging(τ_s, τ; β, J)
     _check_pure(β, J, τ_s, τ)
@@ -571,6 +663,11 @@ _check_dense(N) = N <= 12 || throw(ArgumentError("dense enumeration is limited t
     dense_spins(N) -> Matrix{Int}
 
 `S[a, i] = σᵢ` of configuration `a` (site 1 runs fastest, as `all_configs`).
+
+# Example
+```julia
+S = dense_spins(3)                                        # 8 × 3, entries ±1
+```
 """
 function dense_spins(N::Integer)
     _check_dense(N)
@@ -583,6 +680,11 @@ end
 Sequential heat-bath Glauber matrix (`2^N × 2^N`, rows sum to 1) from the definition: pick a
 site uniformly, set it to `+1` with probability `(1 + tanh(β hᵢ))/2`, with the local field
 `hᵢ = Jᵢ₋₁σᵢ₋₁ + Jᵢσᵢ₊₁ + hᵢ`.
+
+# Example
+```julia
+W = dense_W(zero_field_chain([1.0, -0.5], 1.2))            # 8 × 8, rows sum to 1
+```
 """
 function dense_W(m::ChainModel)
     N = nsites(m); _check_dense(N)
@@ -603,6 +705,12 @@ end
     dense_power(W, k) -> Matrix
 
 `W^(2^k)` by `k` squarings.
+
+# Example
+```julia
+W = dense_W(zero_field_chain([1.0, -0.5], 1.2))
+dense_power(W, 10)                                        # W^1024
+```
 """
 function dense_power(W::AbstractMatrix, k::Integer)
     P = Matrix{Float64}(W)
@@ -616,6 +724,11 @@ end
     dense_pi(m) -> Vector
 
 Normalized Boltzmann distribution `exp(-βH)/Z` over the configurations.
+
+# Example
+```julia
+dense_pi(zero_field_chain([1.0, -0.5], 1.2))
+```
 """
 function dense_pi(m::ChainModel)
     N = nsites(m); S = dense_spins(N)
@@ -628,16 +741,39 @@ end
     dense_product_law(p) -> Vector
 
 Product law with `P(σᵢ = +1) = p[i]`.
+
+# Example
+```julia
+dense_product_law([0.5, 0.9, 0.1])
+```
 """
 function dense_product_law(p::AbstractVector)
     N = length(p); S = dense_spins(N)
     return [prod(S[a, i] == 1 ? p[i] : 1 - p[i] for i in 1:N) for a in 1:2^N]
 end
 
-"Magnetizations `⟨σᵢ⟩` of the law `P`."
+"""
+    dense_magnetization(P) -> Vector
+
+Magnetizations `⟨σᵢ⟩` of the law `P` (a vector over the `2^N` configurations).
+
+# Example
+```julia
+dense_magnetization(dense_product_law([0.5, 0.9, 0.1]))   # [0.0, 0.8, -0.8]
+```
+"""
 dense_magnetization(P::AbstractVector) = dense_spins(round(Int, log2(length(P))))' * P
 
-"Equal-time correlations `G_ij = ⟨σᵢσⱼ⟩` of the law `P`."
+"""
+    dense_G(P) -> Matrix
+
+Equal-time correlations `G_ij = ⟨σᵢσⱼ⟩` of the law `P`.
+
+# Example
+```julia
+dense_G(dense_pi(zero_field_chain([1.0, -0.5], 1.2)))
+```
+"""
 function dense_G(P::AbstractVector)
     S = dense_spins(round(Int, log2(length(P))))
     return S' * (P .* S)
@@ -648,6 +784,12 @@ end
 
 Two-time correlations `C[i, j] = E[σᵢ(t) σⱼ(0)]` for the initial law `P0` and the t-step
 matrix `Wt` (`diag` gives the autocorrelations `C_ii(t, 0)`).
+
+# Example
+```julia
+m = zero_field_chain([1.0, -0.5], 1.2)
+dense_C(dense_pi(m), dense_power(dense_W(m), 5))          # equilibrium, t = 32 steps
+```
 """
 function dense_C(P0::AbstractVector, Wt::AbstractMatrix)
     S = dense_spins(round(Int, log2(length(P0))))

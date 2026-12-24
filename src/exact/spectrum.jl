@@ -31,6 +31,12 @@ Relaxation time of the slowest mode of the sector `parity` under a global spin f
 `:odd` (e.g. magnetizations) has rate `κ₁`, `:even` (correlations, energy, walls) `κ₁ + κ₂`,
 with `κ` from [`relaxation_rates`](@ref). With `time = :discrete`, in steps:
 `-1/log(1 - κ/N)`; with `time = :continuous`, in sweeps: `1/κ`.
+
+# Example
+```julia
+m = zero_field_chain([1.0, 0.3, 2.0], 2.0)
+relaxation_time(m), relaxation_time(m; parity = :even)    # in steps
+```
 """
 function relaxation_time(model::ChainModel; time::Symbol = :discrete, parity::Symbol = :odd)
     κ = relaxation_rates(model)
@@ -56,6 +62,7 @@ Returns `log(1 + θ(s)/N) = lim (1/n) log E e^{-s K_n}` per step with `time = :d
 
 # Example
 ```julia
+m = zero_field_chain(randn(31), 1.0)
 ψ = [activity_scgf(m, s) for s in -1:0.1:1]
 ```
 """

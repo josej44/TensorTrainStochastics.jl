@@ -104,6 +104,7 @@ Probability that the bonds `bₖ = σₖσₖ₊₁`, `k = k0, …, k0 + length(
 
 # Example
 ```julia
+law = evolve_law(uniform_law(32), zero_field_chain(ones(31), 1.0), 3200)
 segment_prob(law, 10, [1, 1, 1])    # σ₁₀ = σ₁₁ = σ₁₂ = σ₁₃
 ```
 """
@@ -129,6 +130,13 @@ costs a factor ~`e^{2β|J|}` (the entries `1 ± tanh βJ` cancel). Measured with
 `J ∈ [1, 4]`: at β = 3 the relative error is ~1e-10 for `P ≥ 1e-6` and ~1e-5 for `P ~ 1e-12`; at
 β ≥ 4 probabilities below ~1e-16 have no relative accuracy, also for [`gibbs_law`](@ref) (use
 [`equilibrium_logprob`](@ref) there). Returns `-Inf` if rounding makes the mixture non-positive.
+
+# Example
+```julia
+m = zero_field_chain(randn(63), 1.0)
+law = evolve_law(uniform_law(64), m, 6400)
+config_logprob(law, ones(Int, 64)) - equilibrium_logprob(m, ones(Int, 64))
+```
 """
 config_logprob(law::GlauberLaw, σ::AbstractVector{<:Integer}) = _segment_logprob(law, 0, _config_bonds(law, σ))
 
@@ -139,6 +147,7 @@ config_logprob(law::GlauberLaw, σ::AbstractVector{<:Integer}) = _segment_logpro
 
 # Example
 ```julia
+m = zero_field_chain(randn(7), 1.0)
 config_prob(evolve_law(uniform_law(8), m, 100), ones(Int, 8))
 ```
 """
@@ -149,6 +158,11 @@ config_prob(law::GlauberLaw, σ::AbstractVector{<:Integer}) = exp(config_logprob
 
 `log π(σ)` for the Gibbs law of `model` (`h = 0`): `β Σᵢ Jᵢσᵢσᵢ₊₁ - log Z`, with
 `log Z = log 2 + Σᵢ log(2 cosh βJᵢ)`.
+
+# Example
+```julia
+equilibrium_logprob(zero_field_chain([1.0, -0.5], 1.2), [1, 1, -1])
+```
 """
 function equilibrium_logprob(model::ChainModel, σ::AbstractVector{<:Integer})
     _require_h0(model, "equilibrium_logprob")
@@ -167,6 +181,12 @@ end
     magnetization(law) -> Vector{Float64}
 
 `E[σᵢ]` for every site.
+
+# Example
+```julia
+m = zero_field_chain([1.0, -0.5, 2.0], 1.2)
+magnetization(evolve_law(product_law(fill(0.9, 4)), m, 40))
+```
 """
 magnetization(law::GlauberLaw) = _mean_X(law)[1, 2:end]
 
@@ -174,6 +194,12 @@ magnetization(law::GlauberLaw) = _mean_X(law)[1, 2:end]
     pair_correlations(law) -> Matrix{Float64}
 
 `G[i, j] = E[σᵢσⱼ]` (`G[i, i] = 1`).
+
+# Example
+```julia
+m = zero_field_chain(randn(15), 1.0)
+G = pair_correlations(evolve_law(uniform_law(16), m, 1600))
+```
 """
 function pair_correlations(law::GlauberLaw)
     X = _mean_X(law); N = law.N
@@ -191,6 +217,7 @@ end
 
 # Example
 ```julia
+law = evolve_law(uniform_law(12), zero_field_chain(randn(11), 1.0), 1200)
 correlation(law, [3, 4, 7, 9])
 ```
 """
@@ -219,6 +246,12 @@ end
     energy(law, model) -> Float64
 
 Mean energy `-Σᵢ Jᵢ E[σᵢσᵢ₊₁]` (total, not per site; `h = 0`).
+
+# Example
+```julia
+m = zero_field_chain(randn(15), 1.0)
+energy(evolve_law(uniform_law(16), m, 1600), m)
+```
 """
 function energy(law::GlauberLaw, model::ChainModel)
     _check_law_model(law, model)
@@ -232,6 +265,12 @@ end
 Probability that bond `i` (sites `i, i+1`) holds a wall, i.e. is unsatisfied:
 `sgn(Jᵢ) σᵢσᵢ₊₁ = -1`, giving `(1 - sgn(Jᵢ) E[σᵢσᵢ₊₁])/2`. A bond with `Jᵢ = 0` uses the sign
 `+1` (a wall is then a pair of unequal spins).
+
+# Example
+```julia
+m = zero_field_chain(1 .+ rand(31), 2.0)
+wall_profile(evolve_law(uniform_law(32), m, 3200), m)     # P(wall on bond i)
+```
 """
 function wall_profile(law::GlauberLaw, model::ChainModel)
     _check_law_model(law, model)
@@ -281,7 +320,9 @@ next bond is the ratio of two consecutive prefixes.
 
 # Example
 ```julia
-σ, lp = sample_config(law; rng = StableRNG(1))
+using Random
+law = evolve_law(uniform_law(64), zero_field_chain(randn(63), 1.0), 6400)
+σ, lp = sample_config(law; rng = Xoshiro(1))
 ```
 """
 function sample_config(law::GlauberLaw; rng::AbstractRNG = Random.default_rng())

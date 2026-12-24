@@ -32,6 +32,8 @@ propagator `e^{Mℓ}`). Spectral propagator: `ℓ` may be huge (e.g. `2^60`).
 
 # Example
 ```julia
+using LinearAlgebra
+m = zero_field_chain(randn(31), 1.0)
 law_s = evolve_law(uniform_law(32), m, 3200)
 C = two_time_correlation(law_s, m, 6400)
 diag(C)                                   # autocorrelations ⟨σᵢ(s+ℓ)σᵢ(s)⟩
@@ -53,6 +55,7 @@ end
 
 # Example
 ```julia
+m = zero_field_chain(randn(7), 1.0)
 transition_prob(m, ones(Int, 8), -ones(Int, 8), 1000)
 ```
 """
@@ -69,6 +72,12 @@ end
 Exact sample of the configurations at time `s` (law `law`) and `s + ℓ` (`ℓ` more steps of
 `model`, or sweeps with `time = :continuous`), drawn in two steps, with the log of their joint
 probability `log P_s(σs) + log W^ℓ(σs, σt)`.
+
+# Example
+```julia
+m = zero_field_chain(randn(15), 1.0)
+σs, σt, logp = sample_two_times(evolve_law(uniform_law(16), m, 160), m, 1600)
+```
 """
 function sample_two_times(law::GlauberLaw, model::ChainModel, ℓ::Real; time::Symbol = :discrete,
                           rng::AbstractRNG = Random.default_rng())
@@ -152,6 +161,12 @@ where `law` is the law at time `s` and `ℓ` more steps of `model` follow (sweep
 moments over the components of `law`, separately: the result is exact.
 
 Cost `O(N⁶)` (one product of two `N²/2 × N²/2` matrices) and memory `O(N⁴)`.
+
+# Example
+```julia
+m = zero_field_chain(randn(7), 1.0)
+pairs, Q = two_time_pairs(evolve_law(uniform_law(8), m, 80), m, 40)
+```
 """
 function two_time_pairs(law::GlauberLaw, model::ChainModel, ℓ::Real; time::Symbol = :discrete)
     _require_h0(model, "two_time_pairs")
@@ -174,6 +189,7 @@ law at time `s` and `ℓ` more steps of `model` follow: `E q = tr(B^ℓ G(s))/N`
 
 # Example
 ```julia
+m = zero_field_chain(randn(15), 1.0)
 Eq, Eq2 = overlap_moments(evolve_law(uniform_law(16), m, 160), m, 1600)
 Eq2 - Eq^2                                # variance of the overlap
 ```
@@ -204,6 +220,7 @@ In equilibrium (`law = gibbs_law(model)`) the fluctuation–dissipation relation
 
 # Example
 ```julia
+m = zero_field_chain(randn(15), 1.0)
 law = gibbs_law(m)
 R = response(law, m, 100)
 ```

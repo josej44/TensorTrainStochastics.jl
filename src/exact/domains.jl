@@ -40,6 +40,8 @@ by inclusion–exclusion: cost `O(N⁴)` per component, `O(N lmax³)` with `lmax
 
 # Example
 ```julia
+m = zero_field_chain(randn(63), 1.0)
+law = evolve_law(uniform_law(64), m, 6400)
 p = domain_size_distribution(law)                                   # sum(p) ≈ 1
 D = domain_size_distribution(law, m; convention = :walls, lmax = 20)
 ```
@@ -92,6 +94,12 @@ end
 function `E zⁿ = ((1+z)/2)^{N-1} Pf(Y + D_w Z D_w)` on the bonds `1..N-1`, with
 `w_k = sgn(J_k)(1-z)/(1+z)`, inverted by a discrete Fourier transform on an odd number of
 points (which avoids `z = -1`). Cost `O(N⁴)` per component.
+
+# Example
+```julia
+m = zero_field_chain(randn(31), 1.0)
+p = wall_number_distribution(evolve_law(uniform_law(32), m, 3200), m)   # p[n+1] = P(n walls)
+```
 """
 function wall_number_distribution(law::GlauberLaw, model::ChainModel)
     _check_law_model(law, model)
@@ -144,6 +152,12 @@ end
 Total-variation distance `½ Σ_σ |P(σ) - π(σ)|` to the Gibbs law `π` of `model`. Exact by
 enumeration when `exact` (`N ≤ 12`, `stderr = 0`); otherwise the mean of `(1 - π/P)₊` over
 `nsamples` exact samples of `P`, with its standard error.
+
+# Example
+```julia
+m = zero_field_chain(randn(7), 1.0)
+tv, err = tv_distance(evolve_law(uniform_law(8), m, 80), m)            # exact (N ≤ 12), err = 0
+```
 """
 tv_distance(law::GlauberLaw, model::ChainModel; exact::Bool = law.N <= 12, nsamples::Integer = 1000,
             rng::AbstractRNG = Random.default_rng()) =
@@ -155,6 +169,12 @@ tv_distance(law::GlauberLaw, model::ChainModel; exact::Bool = law.N <= 12, nsamp
 Kullback–Leibler divergence `KL(P ‖ π) = Σ_σ P(σ) log(P(σ)/π(σ))` to the Gibbs law `π` of
 `model`. Exact by enumeration when `exact` (`N ≤ 12`); otherwise the mean of `log P - log π`
 over `nsamples` exact samples of `P`, with its standard error.
+
+# Example
+```julia
+m = zero_field_chain(randn(31), 1.0)
+kl, err = kl_divergence(evolve_law(uniform_law(32), m, 3200), m; nsamples = 200)
+```
 """
 kl_divergence(law::GlauberLaw, model::ChainModel; exact::Bool = law.N <= 12, nsamples::Integer = 1000,
               rng::AbstractRNG = Random.default_rng()) =
