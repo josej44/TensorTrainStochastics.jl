@@ -344,7 +344,7 @@ end
 from the spectral decomposition of `B` (`O(N²)` per block once, then `O(N²)` per time).
 `G0 = I` is the quench from the uniform law, `G0 = equilibrium_G(m)` the stationary process.
 Times may be huge (`Float64`, e.g. `2.0^64`); powers use `exp(t · log1p(μ/N))`. Integer times
-up to `2^11 N` steps use [`exact_propagator`](@ref) instead (`O(N³)` per time), which stays
+up to `2^62` steps use [`exact_propagator`](@ref) instead (`O(N³ log t)` per time), which stays
 accurate when the couplings are very different.
 
 # Example
@@ -371,24 +371,22 @@ function exact_autocorr(m::ChainModel, G0::AbstractMatrix, ts)
         Wm = Q .* (R * Q)                  # Wm[p, a] = Q[p,a] Σ_q R[p,q] Q[q,a]
         lg = log1p.(max.(μ ./ N, -1.0))       # λ_S ≤ 2 exactly: clamp rounding below -1
         for (c, t) in enumerate(ts)
-            _short_steps(t, N) && continue
+            _cauchy_steps(t) && continue
             f = iszero(t) ? ones(n) : exp.(Float64(t) .* lg)
             out[rg, c] = Wm * f
         end
     end
     for (c, t) in enumerate(ts)
-        _short_steps(t, N) && (out[:, c] = diag(exact_propagator(m, t) * G0))
+        _cauchy_steps(t) && (out[:, c] = diag(exact_propagator(m, t) * G0))
     end
     return out
 end
 
-# e^{Mt} = D Q e^{tμ} Qᵀ D⁻¹ (spectral) has accurate slow modes, but at short times its entries
-# come from cancellations between many modes, and d_p/d_q amplifies their absolute error when the
-# couplings are very different (7e-12 for N = 4, J = [1, 5, 1], β = 1/0.35, t = 1/2; 3e-9 for
-# N = 24, J = 1 + Exp(1)). Up to _PADE_SWEEPS sweeps, scaling and squaring of M itself (Padé, or
-# the Cauchy sum of Padé exponentials for B^t) keeps the absolute error at ~eps·|t|.
-const _PADE_SWEEPS = 2.0^11
-_short_steps(t, N) = isinteger(t) && 0 <= t <= _PADE_SWEEPS * N
+# Integer times go through the Cauchy sum of e^{Mz/N} (`_expM_walk`), accurate at every time and β.
+# The spectral formula D Q e^{tμ} Qᵀ D⁻¹ is kept for non-integer or larger t only: d_p/d_q amplifies
+# the absolute error of the eigenvectors (1.3e-8 at β = 8, N = 32).
+const _MAX_CAUCHY_STEPS = 2.0^62
+_cauchy_steps(t) = isinteger(t) && 0 <= t <= _MAX_CAUCHY_STEPS
 
 function _matpow(B::AbstractMatrix, t::Integer)
     t >= 0 || throw(ArgumentError("t must be ≥ 0"))
@@ -426,12 +424,10 @@ end
     exact_propagator(m, t) -> Matrix
 
 The full matrix `B^t` (`h = 0`): `(B^t)_ij = E[σᵢ(t) σⱼ(0)]` from the uniform law, and
-`B^t * equilibrium_G(m)` gives the same from `π`. Integer `t` up to `2^11 N` steps: Cauchy
-sum `B^t = Σⱼ wⱼ e^{M zⱼ/N}` of Padé exponentials (absolute accuracy ~eps·t/N, also for very
-different couplings); larger `t`: spectral, like [`exact_autocorr`](@ref), so `t` may be huge
-(`Float64`, e.g. `2.0^64`). Entries between independent blocks are 0. For strongly disordered
-chains the spectral entries far from the diagonal keep an absolute error up to ~2e-11 (measured
-with N = 24, J = 1 + Exp(1), β = 1/0.35, from the tails of localized slow modes).
+`B^t * equilibrium_G(m)` gives the same from `π`. Integer `t` up to `2^62` steps: Cauchy sum
+`B^t = Σⱼ wⱼ e^{M zⱼ/N}`, with an absolute error ~1e-14 for any couplings and β. Other `t`
+(non-integer, or up to `2.0^64` and beyond): spectral, whose absolute error grows with β and the
+disorder (up to ~1e-8 measured at β = 8). Entries between independent blocks are 0.
 
 # Example
 ```julia
@@ -445,7 +441,7 @@ function exact_propagator(m::ChainModel, t::Real)
     t >= 0 || throw(ArgumentError("t must be ≥ 0, got $t"))
     N = nsites(m)
     iszero(t) && return Matrix{Float64}(I, N, N)
-    if _short_steps(t, N)
+    if _cauchy_steps(t)
         z, w = _cauchy_nodes(Int(t))
         return real(sum(wj .* _expM(m, zj / N)[2:end, 2:end] for (zj, wj) in zip(z, w)))
     end

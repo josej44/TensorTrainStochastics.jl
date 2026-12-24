@@ -131,10 +131,11 @@ Repo: https://github.com/josej44/TensorTrainStochastics.jl
 - **Walls** are unsatisfied bonds, `sgn(Jᵢ) σᵢσᵢ₊₁ = -1` with `sgn(0) = +1` (the TT `wall_density`
   counts a `J = 0` bond as 1/2). `wall_density`, `spatial_correlation` and `nsites` get methods for
   `GlauberLaw` (same generic functions as the TT versions).
-- **`e^{Mt}`**: Padé scaling and squaring up to `_PADE_SWEEPS = 2^11` sweeps, spectral beyond;
-  `exact_propagator` for integer `t ≤ 2^11 N` steps is the Cauchy sum of Padé exponentials. The
-  spectral sum alone loses absolute accuracy at short times when couplings are very different
-  (`d_p/d_q` huge); for strongly disordered chains a residual ~2e-11 remains at long times.
+- **`e^{Mt}`** (`_expM_walk`, complex `t`): scaling and squaring of the killed walk `(E, κ)`, resetting
+  each diagonal entry to `1 - Σ_{j≠i} E_ij - κᵢ`. Error ~1e-14 at every time and β; do not go back to the
+  spectral formula (`d_p/d_q` amplifies eigenvector errors: 1.3e-8 at β = 8). `exact_propagator` for
+  integer `t ≤ 2^62` is its Cauchy sum.
+- **Prefix eliminations** have no pivoting: stop when the prefix probability is below `_PREFIX_FLOOR`.
 - **Accuracy** is absolute (~1e-13); relative accuracy of tiny probabilities degrades at low T
   (`config_logprob` docstring has the measurements). Dense references: normalize `W^n` by its mass;
   at `n = 2^20` compare with `BigFloat` (Float64 powers lose ~5e-13).

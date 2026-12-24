@@ -145,34 +145,49 @@ function gibbs_law(model::ChainModel)
     return _single(_X_from(zeros(N), equilibrium_G(model)))
 end
 
-# X_eq with the ghost row (zero) and E = e^{Mt} for complex t (E₀₀ = 1): Padé scaling and
-# squaring of M up to |t| = _PADE_SWEEPS sweeps (absolute accuracy ~eps·|t|), the spectral
-# blocks beyond (accurate slow modes; zero between blocks; log space for the scaling d_p/d_q).
+# X_eq with the ghost row (zero)
 _Xeq(model::ChainModel) = _X_from(zeros(nsites(model)), equilibrium_G(model))
 
+# e^{Mt} for complex t (N × N), componentwise accurate. In the gauge J → |J|, M is the generator of a
+# walk with rates a⁻, a⁺ ≥ 0 and killing kᵢ = 1 - a⁻ᵢ - a⁺ᵢ = 2/(1 + e^{2β(|Jᵢ₋₁|+|Jᵢ|)}) > 0. The pair
+# (E, κ), κ = probability of having been killed, is squared as E ← E², κ ← κ + Eκ, and every diagonal
+# entry is then reset to 1 - Σ_{j≠i} E_ij - κᵢ. Errors stay relative to the off-diagonal entries and to κ,
+# so slow modes are not lost and the error does not double at each squaring.
+function _expM_walk(m::ChainModel, t::Number)
+    N = nsites(m); x = abs.(m.β .* m.J)
+    am, ap = glauber_coefficients(m); am = abs.(am); ap = abs.(ap)
+    s = [1; cumprod([J < 0 ? -1 : 1 for J in m.J])]
+    kill = [2 / (1 + exp(2 * ((i > 1 ? x[i-1] : 0.0) + (i < N ? x[i] : 0.0)))) for i in 1:N]
+    P = Matrix(Tridiagonal(am[2:N], zeros(N), ap[1:N-1]))          # M = P - I
+    q = max(0, ceil(Int, log2(4abs(t)))); h = complex(t) / 2.0^q
+    n = 18
+    pw = [h^j / factorial(j) for j in 0:n+1]                       # h^j/j!
+    E = zeros(ComplexF64, N, N); κ = zeros(ComplexF64, N)
+    Pj = Matrix{Float64}(I, N, N); v = copy(kill)
+    for j in 0:n
+        E .+= pw[j+1] .* Pj
+        κ .+= sum(@view pw[j+2:end]) .* v                          # ∫₀ʰ e^{-u} uʲ/j! du = e^{-h} Σ_{i>j} hⁱ/i!
+        Pj = Pj * P; v = P * v
+    end
+    E .*= exp(-h); κ .*= exp(-h)
+    for r in 0:q
+        if r > 0
+            κ = κ .+ E * κ; E = E * E
+        end
+        for i in 1:N
+            E[i, i] = 0
+            E[i, i] = 1 - sum(@view E[i, :]) - κ[i]
+        end
+    end
+    return s .* E .* transpose(s)
+end
+
+# the same with the ghost row and column (E₀₀ = 1)
 function _expM(model::ChainModel, t::Number)
     N = nsites(model)
     E = zeros(ComplexF64, N + 1, N + 1)
     E[1, 1] = 1
-    if iszero(t)
-        for i in 2:N+1
-            E[i, i] = 1
-        end
-        return E
-    end
-    if abs(t) <= _PADE_SWEEPS
-        M = Matrix(glauber_X(model))
-        E[2:end, 2:end] = isreal(t) ? exp(M .* real(t)) : exp(complex(t) .* M)
-        return E
-    end
-    for blk in _spectral(model)
-        rg, μ, Q, logd = blk.range, blk.μ, blk.Q, blk.logd
-        V = Q * Diagonal(exp.(complex(t) .* μ)) * transpose(Q)
-        for q in eachindex(rg), p in eachindex(rg)
-            v = V[p, q]
-            iszero(v) || (E[rg[p]+1, rg[q]+1] = (v / abs(v)) * exp(log(abs(v)) + logd[p] - logd[q]))
-        end
-    end
+    E[2:end, 2:end] = iszero(t) ? Matrix{ComplexF64}(I, N, N) : _expM_walk(model, t)
     return E
 end
 

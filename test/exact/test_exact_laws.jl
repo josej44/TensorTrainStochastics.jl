@@ -257,7 +257,7 @@ function bigfloat_Bpow(m, t::Integer)
     end
 end
 
-@testset "ExactGlauber laws: very different couplings (Padé below 2^11 sweeps)" begin
+@testset "ExactGlauber laws: very different couplings" begin
     # a high barrier between low bonds: the spectral e^{Mt} alone had errors 7e-12 (N = 4) and
     # 3e-9 (N = 24) at short times, from d_p/d_q times cancellations between modes
     β = 1 / 0.35
@@ -285,11 +285,14 @@ end
             @test maximum(e for (_, e) in compare_all(law, m, dense_evolve(p0, W, 7), S)) < 1e-12
         end
     end
-    # beyond 2^11 sweeps the spectral entries keep a residual absolute error for strongly
-    # disordered chains (measured ≤ 1.6e-11 for this N = 24 chain up to 2^40 sweeps, from the
-    # tails of localized slow modes; documented in exact_propagator): guard it from growing
+    # long times, strongly disordered chain (the spectral formula had 1.6e-11 here)
     m = EG.zero_field_chain(cases[3], β)
     for t in (2.0^12, 2.0^16, 2.0^20, 2.0^30)
-        @test maximum(abs.(real(EG._expM(m, t))[2:end, 2:end] .- bigfloat_expM(m, t))) < 5e-11
+        @test maximum(abs.(real(EG._expM(m, t))[2:end, 2:end] .- bigfloat_expM(m, t))) < 1e-12
+    end
+    # β = 8: the spectral formula had 1.3e-8 here
+    m = EG.zero_field_chain([(-1)^(i ÷ 5) * (1 + 4 * abs(sin(i))) for i in 1:31], 8.0)
+    for t in (2.0^12, 2.0^20, 2.0^40)
+        @test maximum(abs.(real(EG._expM(m, t))[2:end, 2:end] .- bigfloat_expM(m, t))) < 1e-12
     end
 end

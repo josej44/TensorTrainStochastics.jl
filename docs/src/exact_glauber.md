@@ -37,9 +37,8 @@ two_time_correlation(law, m, 6400)
 
 - Absolute accuracy ~`1e-13` on probabilities and moments (tested against dense enumeration
   for `N ≤ 8`, and against 256- and 512-bit references up to `n = 2^50` and β = 8).
-- `e^{Mt}` uses Padé scaling and squaring up to `2^11` sweeps and the spectral decomposition
-  (relatively accurate slow rates) beyond. For strongly disordered chains the spectral entries
-  far from the diagonal keep an absolute error up to ~`2e-11`.
+- `e^{Mt}` and `exact_propagator` (integer steps up to `2^62`) have an absolute error ~`1e-14` for any
+  couplings, β and time: scaling and squaring that keeps the row sums, without cancellations.
 - The relative accuracy of very small probabilities degrades at low temperature (each
   unsatisfied bond costs a factor `~e^{2β|J|}`); see [`config_logprob`](@ref).
 - Chaining discrete stages multiplies the numbers of components.
