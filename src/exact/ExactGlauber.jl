@@ -42,6 +42,8 @@ export GlauberLaw, ncomponents, zero_field_chain,
        domain_size_distribution, wall_number_distribution, tv_distance, kl_divergence,
        two_time_correlation, transition_prob, sample_two_times, two_time_pairs, overlap_moments,
        response, relaxation_rates, relaxation_time, activity_scgf
+# B6: low-temperature APPROXIMATIONS (not exact), in extremal.jl
+export valley_depth, extremal_wall_profiles
 
 _require_h0(m, f) = all(iszero, m.h) ||
     throw(ArgumentError("$f needs zero fields (h = 0); this model has nonzero h"))
@@ -622,5 +624,6 @@ include("pfaffian.jl")
 include("domains.jl")
 include("two_times.jl")
 include("spectrum.jl")
+include("extremal.jl")
 
 end # module
