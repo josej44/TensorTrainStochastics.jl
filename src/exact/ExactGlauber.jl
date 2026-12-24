@@ -32,13 +32,16 @@ export glauber_coefficients, glauber_X, glauber_B,
        pure_autocorr_equilibrium,
        dense_spins, dense_W, dense_power, dense_pi, dense_product_law,
        dense_magnetization, dense_G, dense_C
-# B: exact laws (Pfaffian mixtures), one-time observables, full law, domains, walls, distances
+# B: exact laws (Pfaffian mixtures), one-time observables, full law, domains, walls, distances,
+# two times, response, spectrum and activity
 export GlauberLaw, ncomponents, zero_field_chain,
        uniform_law, product_law, config_law, gibbs_law, evolve_law,
        magnetization, pair_correlations, correlation, energy, wall_profile, wall_density,
        spatial_correlation,
        config_prob, config_logprob, sample_config, segment_prob, equilibrium_logprob,
-       domain_size_distribution, wall_number_distribution, tv_distance, kl_divergence
+       domain_size_distribution, wall_number_distribution, tv_distance, kl_divergence,
+       two_time_correlation, transition_prob, sample_two_times, two_time_pairs, overlap_moments,
+       response, relaxation_rates, relaxation_time, activity_scgf
 
 _require_h0(m, f) = all(iszero, m.h) ||
     throw(ArgumentError("$f needs zero fields (h = 0); this model has nonzero h"))
@@ -617,5 +620,7 @@ end
 include("laws.jl")
 include("pfaffian.jl")
 include("domains.jl")
+include("two_times.jl")
+include("spectrum.jl")
 
 end # module
