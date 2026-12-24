@@ -170,6 +170,27 @@ end
     @test EG.tv_distance(EG.gibbs_law(m), m).value < 1e-12
 end
 
+@testset "ExactGlauber laws: domain sizes at low temperature (β = $β)" for β in (4.0, 6.0, 8.0)
+    # the elimination without pivoting divided by pivots that were only rounding noise
+    # (1 - tanh βJ): sums of 1e76 instead of 1 at β = 6
+    N = 32
+    J = [(-1)^(i ÷ 5) * (1 + 4 * abs(sin(i))) for i in 1:N-1]
+    m = EG.zero_field_chain(J, β); g = sign.(J)
+    for law0 in (EG.uniform_law(N), EG.config_law(ones(Int, N))), sweeps in (1, 2^10, 2^40)
+        law = EG.evolve_law(law0, m, sweeps * N)
+        p = EG.domain_size_distribution(law)
+        @test abs(sum(p) - 1) < 1e-12
+        @test minimum(p) > -1e-12
+        # against one pivoted Pfaffian per domain
+        D = EG.domain_size_distribution(law, m; convention = :walls, lmax = 4)
+        for l in 1:4
+            ref = sum(EG.segment_prob(law, i, [Int(k == i || k == i + l ? -g[k] : g[k]) for k in i:i+l])
+                      for i in 1:N-l-1) / (N - l - 1)
+            @test abs(D[l] - ref) < 1e-11
+        end
+    end
+end
+
 @testset "ExactGlauber laws: argument checks" begin
     m = EG.zero_field_chain([1.0, 0.5, -1.0], 1.0)
     law = EG.uniform_law(4)

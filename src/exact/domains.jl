@@ -2,24 +2,30 @@
 # B3. Domains, number of walls, distances to equilibrium
 # ============================================================================
 
-# Prefix probabilities of a stretch of bonds from k0 with values ε: P[r] = probability of the
-# first r bonds, from one block elimination per component (no pivoting: the pivots of the
-# leading blocks are the conditional factors). A zero pivot ends that component's prefixes.
+# Prefix probabilities of a stretch of bonds from k0 with values ε: P[r] = probability of the first
+# r bonds. Block elimination without pivoting, all components in lockstep. P is nonincreasing in r,
+# so once it falls below _PREFIX_FLOOR every longer prefix is below it too and is set to 0: going on
+# would divide by a pivot that is only rounding noise (1 - tanh βJ at low temperature).
+const _PREFIX_FLOOR = 1e-14
 function _prefix_probs(law::GlauberLaw, k0::Integer, ε::AbstractVector)
     m = length(ε)
-    acc = zeros(ComplexF64, m)
-    for (w, X) in zip(law.w, law.X)
-        A = _bond_matrix(X, k0, ε)
-        pr = complex(w)
-        for r in 1:m
-            k = 2r - 1; p = A[k, k+1]
-            pr *= p / 2
-            acc[r] += pr
-            iszero(p) && break
-            r < m && _eliminate!(A, k, p)
+    P = zeros(m)
+    As = [_bond_matrix(X, k0, ε) for X in law.X]
+    pr = copy(law.w)
+    for r in 1:m
+        k = 2r - 1
+        for j in eachindex(As)
+            pr[j] *= As[j][k, k+1] / 2
+        end
+        s = real(sum(pr))
+        s > _PREFIX_FLOOR || break
+        P[r] = s
+        r < m && for A in As
+            p = A[k, k+1]
+            iszero(p) || _eliminate!(A, k, p)
         end
     end
-    return real.(acc)
+    return P
 end
 
 """
