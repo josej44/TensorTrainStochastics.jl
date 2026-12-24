@@ -117,8 +117,9 @@ function gibbs_law(model::ChainModel)
     return _single(_X_from(zeros(N), equilibrium_G(model)))
 end
 
-# X_eq with the ghost row (zero) and E = e^{Mt} for complex t from the spectral blocks
-# (accurate slow modes; zero between blocks), in log space for the scaling d_p/d_q.
+# X_eq with the ghost row (zero) and E = e^{Mt} for complex t (E₀₀ = 1): Padé scaling and
+# squaring of M up to |t| = _PADE_SWEEPS sweeps (absolute accuracy ~eps·|t|), the spectral
+# blocks beyond (accurate slow modes; zero between blocks; log space for the scaling d_p/d_q).
 _Xeq(model::ChainModel) = _X_from(zeros(nsites(model)), equilibrium_G(model))
 
 function _expM(model::ChainModel, t::Number)
@@ -129,6 +130,11 @@ function _expM(model::ChainModel, t::Number)
         for i in 2:N+1
             E[i, i] = 1
         end
+        return E
+    end
+    if abs(t) <= _PADE_SWEEPS
+        M = Matrix(glauber_X(model))
+        E[2:end, 2:end] = isreal(t) ? exp(M .* real(t)) : exp(complex(t) .* M)
         return E
     end
     for blk in _spectral(model)

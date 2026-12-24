@@ -298,7 +298,15 @@ end
 `C_ii(t, 0) = (B^t G0)_ii` for every site and every `t ∈ ts`, as an `N × length(ts)` matrix,
 from the spectral decomposition of `B` (`O(N²)` per block once, then `O(N²)` per time).
 `G0 = I` is the quench from the uniform law, `G0 = equilibrium_G(m)` the stationary process.
-Times may be huge (`Float64`, e.g. `2.0^64`); powers use `exp(t · log1p(μ/N))`.
+Times may be huge (`Float64`, e.g. `2.0^64`); powers use `exp(t · log1p(μ/N))`. Integer times
+up to `2^11 N` steps use [`exact_propagator`](@ref) instead (`O(N³)` per time), which stays
+accurate when the couplings are very different.
+
+# Example
+```julia
+m = zero_field_chain(randn(63), 2.0)
+exact_autocorr(m, equilibrium_G(m), [0, 2^10, 2.0^40])    # stationary autocorrelations
+```
 """
 function exact_autocorr(m::ChainModel, G0::AbstractMatrix, ts)
     _require_h0(m, "exact_autocorr")
@@ -318,12 +326,24 @@ function exact_autocorr(m::ChainModel, G0::AbstractMatrix, ts)
         Wm = Q .* (R * Q)                  # Wm[p, a] = Q[p,a] Σ_q R[p,q] Q[q,a]
         lg = log1p.(max.(μ ./ N, -1.0))       # λ_S ≤ 2 exactly: clamp rounding below -1
         for (c, t) in enumerate(ts)
+            _short_steps(t, N) && continue
             f = iszero(t) ? ones(n) : exp.(Float64(t) .* lg)
             out[rg, c] = Wm * f
         end
     end
+    for (c, t) in enumerate(ts)
+        _short_steps(t, N) && (out[:, c] = diag(exact_propagator(m, t) * G0))
+    end
     return out
 end
+
+# e^{Mt} = D Q e^{tμ} Qᵀ D⁻¹ (spectral) has accurate slow modes, but at short times its entries
+# come from cancellations between many modes, and d_p/d_q amplifies their absolute error when the
+# couplings are very different (7e-12 for N = 4, J = [1, 5, 1], β = 1/0.35, t = 1/2; 3e-9 for
+# N = 24, J = 1 + Exp(1)). Up to _PADE_SWEEPS sweeps, scaling and squaring of M itself (Padé, or
+# the Cauchy sum of Padé exponentials for B^t) keeps the absolute error at ~eps·|t|.
+const _PADE_SWEEPS = 2.0^11
+_short_steps(t, N) = isinteger(t) && 0 <= t <= _PADE_SWEEPS * N
 
 function _matpow(B::AbstractMatrix, t::Integer)
     t >= 0 || throw(ArgumentError("t must be ≥ 0"))
@@ -354,14 +374,29 @@ end
     exact_propagator(m, t) -> Matrix
 
 The full matrix `B^t` (`h = 0`): `(B^t)_ij = E[σᵢ(t) σⱼ(0)]` from the uniform law, and
-`B^t * equilibrium_G(m)` gives the same from `π`. Spectral, like [`exact_autocorr`](@ref), so
-`t` may be huge (`Float64`, e.g. `2.0^64`); entries between independent blocks are 0.
+`B^t * equilibrium_G(m)` gives the same from `π`. Integer `t` up to `2^11 N` steps: Cauchy
+sum `B^t = Σⱼ wⱼ e^{M zⱼ/N}` of Padé exponentials (absolute accuracy ~eps·t/N, also for very
+different couplings); larger `t`: spectral, like [`exact_autocorr`](@ref), so `t` may be huge
+(`Float64`, e.g. `2.0^64`). Entries between independent blocks are 0. For strongly disordered
+chains the spectral entries far from the diagonal keep an absolute error up to ~2e-11 (measured
+with N = 24, J = 1 + Exp(1), β = 1/0.35, from the tails of localized slow modes).
+
+# Example
+```julia
+m = zero_field_chain(randn(31), 1.5)
+Bt = exact_propagator(m, 2^30)
+Bt * equilibrium_G(m)                                     # E[σᵢ(t)σⱼ(0)] in equilibrium
+```
 """
 function exact_propagator(m::ChainModel, t::Real)
     _require_h0(m, "exact_propagator")
     t >= 0 || throw(ArgumentError("t must be ≥ 0, got $t"))
     N = nsites(m)
     iszero(t) && return Matrix{Float64}(I, N, N)
+    if _short_steps(t, N)
+        z, w = _cauchy_nodes(Int(t))
+        return real(sum(wj .* _expM(m, zj / N)[2:end, 2:end] for (zj, wj) in zip(z, w)))
+    end
     out = zeros(N, N)
     for blk in _spectral(m)
         rg, μ, Q, logd = blk.range, blk.μ, blk.Q, blk.logd

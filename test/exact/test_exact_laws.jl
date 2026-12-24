@@ -195,3 +195,80 @@ end
     @test EG.magnetization(EG.evolve_law(EG.config_law([1, 1, 1, 1]), m, 2.0^40)) ≈
           EG.magnetization(EG.evolve_law(EG.config_law([1, 1, 1, 1]), m, 2^40)) atol = 1e-15
 end
+
+# e^{Mt} and B^t in 512-bit arithmetic from the tanh definition of the coefficients
+function bigfloat_M(m)
+    N = nsites(m); b = big(m.β); Jb = big.(m.J)
+    Jl = [big(0); Jb]; Jr = [Jb; big(0)]
+    am = (tanh.(b .* (Jl .+ Jr)) .+ tanh.(b .* (Jl .- Jr))) ./ 2
+    ap = (tanh.(b .* (Jl .+ Jr)) .- tanh.(b .* (Jl .- Jr))) ./ 2
+    M = Matrix{BigFloat}(-I, N, N)
+    for i in 1:N-1
+        M[i+1, i] = am[i+1]; M[i, i+1] = ap[i]
+    end
+    return M
+end
+function bigfloat_expM(m, t)
+    setprecision(BigFloat, 512) do
+        M = bigfloat_M(m); N = size(M, 1)
+        s = max(0, ceil(Int, log2(t)) + 8)
+        A = M .* (big(t) / big(2)^s)
+        E = Matrix{BigFloat}(I, N, N); P = copy(E)
+        for n in 1:60
+            P = P * A / n; E = E + P
+        end
+        for _ in 1:s
+            E = E * E
+        end
+        Float64.(E)
+    end
+end
+function bigfloat_Bpow(m, t::Integer)
+    setprecision(BigFloat, 512) do
+        N = nsites(m); B = Matrix{BigFloat}(I, N, N) + bigfloat_M(m) / N
+        R = Matrix{BigFloat}(I, N, N)
+        while t > 0
+            isodd(t) && (R = R * B)
+            t >>= 1
+            t > 0 && (B = B * B)
+        end
+        Float64.(R)
+    end
+end
+
+@testset "ExactGlauber laws: very different couplings (Padé below 2^11 sweeps)" begin
+    # a high barrier between low bonds: the spectral e^{Mt} alone had errors 7e-12 (N = 4) and
+    # 3e-9 (N = 24) at short times, from d_p/d_q times cancellations between modes
+    β = 1 / 0.35
+    rng = StableRNG(24)
+    cases = [[1.0, 5.0, 1.0], [1.0, 1.0, 8.0, 1.0], 1 .+ randexp(rng, 23)]
+    for J in cases
+        m = EG.zero_field_chain(J, β); N = nsites(m)
+        for t in (2.0^-4, 0.5, 1.0, 16.0, 256.0)
+            @test maximum(abs.(real(EG._expM(m, t))[2:end, 2:end] .- bigfloat_expM(m, t))) < 1e-12
+        end
+        for t in (1, 2, 37, 1000)
+            @test maximum(abs.(EG.exact_propagator(m, t) .- bigfloat_Bpow(m, t))) < 1e-12
+        end
+        G0 = EG.equilibrium_G(EG.zero_field_chain(J, 0.3))
+        @test EG.exact_autocorr(m, G0, [0, 3, 500]) ≈ reduce(hcat, [diag(bigfloat_Bpow(m, t) * G0) for t in (0, 3, 500)]) atol = 1e-12
+        if N <= 6
+            # the laws: continuous and discrete against dense enumeration
+            W = EG.dense_W(m); S = EG.dense_spins(N); p0 = fill(2.0^-N, 2^N)
+            for t in (0.5, 4.0)
+                law = EG.evolve_law(EG.uniform_law(N), m, t; time = :continuous)
+                p = vec(transpose(p0) * exp(N * t * (W - I)))
+                @test maximum(e for (_, e) in compare_all(law, m, p, S)) < 1e-12
+            end
+            law = EG.evolve_law(EG.uniform_law(N), m, 7)
+            @test maximum(e for (_, e) in compare_all(law, m, dense_evolve(p0, W, 7), S)) < 1e-12
+        end
+    end
+    # beyond 2^11 sweeps the spectral entries keep a residual absolute error for strongly
+    # disordered chains (measured ≤ 1.6e-11 for this N = 24 chain up to 2^40 sweeps, from the
+    # tails of localized slow modes; documented in exact_propagator): guard it from growing
+    m = EG.zero_field_chain(cases[3], β)
+    for t in (2.0^12, 2.0^16, 2.0^20, 2.0^30)
+        @test maximum(abs.(real(EG._expM(m, t))[2:end, 2:end] .- bigfloat_expM(m, t))) < 5e-11
+    end
+end
