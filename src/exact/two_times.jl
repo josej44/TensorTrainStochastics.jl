@@ -180,12 +180,69 @@ function two_time_pairs(law::GlauberLaw, model::ChainModel, ℓ::Real; time::Sym
     return prs, c * transpose(g) .+ D * F
 end
 
+# nodes (w, E = e^{Mt}ᵀ) of the lag ℓ, transposed for contiguous access, and c[i, j] = E[σᵢσⱼ(s+ℓ)]
+# from the constant term, as in `_lag_pair_maps`
+function _lag_nodes(model::ChainModel, ℓ, time::Symbol)
+    N = nsites(model)
+    ts, ws = time == :continuous ? (ComplexF64[ℓ], ComplexF64[1]) :
+             ((z, w) = _cauchy_nodes(Int(ℓ)); (z ./ N, w))
+    A = _Xeq(model)[2:end, 2:end]
+    c = zeros(N, N)
+    Es = map(zip(ts, ws)) do (t, w)
+        E = _expM(model, t)[2:end, 2:end]
+        c .+= real.(w .* (A .- E * A * transpose(E)))
+        (ComplexF64(w), Matrix(transpose(E)))
+    end
+    return Es, c
+end
+
+function _component_G(w, X)
+    N = size(X, 1) - 1
+    G = Matrix{ComplexF64}(I, N, N)
+    for j in 2:N, i in 1:j-1
+        G[i, j] = G[j, i] = X[i+1, j+1]
+    end
+    return ComplexF64(w), G
+end
+
+# d[k, l] += Re w (E_ik E_jl - E_il E_jk), k < l, with Et = transpose(E)
+function _add_minor_row!(d, w, Et, i, j)
+    N = size(d, 1)
+    @inbounds for l in 2:N
+        a = w * Et[l, j]; b = w * Et[l, i]
+        @simd for k in 1:l-1
+            d[k, l] += real(Et[k, i] * a - b * Et[k, j])
+        end
+    end
+    return d
+end
+
+# f[k, l] += Re w E[σₖσₗσᵢσⱼ], k < l, i < j. With the pairs (k,l), (i,j) the Pfaffian of the sorted
+# spins is ±G_kl G_ij ± G_ki G_lj ± G_kj G_li; only the interleaving fixes the signs.
+function _add_four_spin_row!(f, w, G, i, j)
+    N = size(f, 1); gij = w * G[i, j]
+    @inbounds for l in 2:N
+        a = w * G[l, j]; b = w * G[l, i]
+        for k in 1:l-1
+            x = G[k, l] * gij; y = G[k, i] * a; z = G[k, j] * b
+            v = if l <= i || j <= k || (k <= i && j <= l) || (i <= k && l <= j)   # disjoint or nested
+                (l <= i || j <= k) ? x - y + z : x + y - z
+            else                                                                    # crossed
+                y - x + z
+            end
+            f[k, l] += real(v)
+        end
+    end
+    return f
+end
+
 """
     overlap_moments(law, model, ℓ; time=:discrete) -> (Eq, Eq2)
 
 First and second moments of the two-time overlap `q = (1/N) Σᵢ σᵢ(s) σᵢ(s+ℓ)`, where `law` is the
 law at time `s` and `ℓ` more steps of `model` follow: `E q = tr(B^ℓ G(s))/N` and
-`E q² = (N + 2 Σ_{i<j} E[σᵢσⱼ(s+ℓ) σᵢσⱼ(s)])/N²`. Cost `O(N⁴)` per node and component.
+`E q² = (N + 2 Σ_{i<j} E[σᵢσⱼ(s+ℓ) σᵢσⱼ(s)])/N²`. Time `O(N⁴)` per node and component, memory
+`O(N²)` per node and component: only the diagonal pairs are needed, one row at a time.
 
 # Example
 ```julia
@@ -199,11 +256,21 @@ function overlap_moments(law::GlauberLaw, model::ChainModel, ℓ::Real; time::Sy
     _check_law_model(law, model)
     _check_lag(ℓ, time)
     N = law.N
-    prs = _pair_list(N)
-    D, c = _lag_pair_maps(model, ℓ, time, prs)
-    F = _four_spin_moments(law, prs)
+    Es, c = _lag_nodes(model, ℓ, time)
+    Gs = [_component_G(w, X) for (w, X) in zip(law.w, law.X)]
     G = pair_correlations(law)
-    diagQ = sum(c[p] * G[i, j] for (p, (i, j)) in enumerate(prs)) + sum(D .* transpose(F))
+    diagQ = 0.0
+    d = zeros(N, N); f = zeros(N, N)          # row (i, j) of D and column (i, j) of F, k < l
+    for j in 2:N, i in 1:j-1
+        fill!(d, 0); fill!(f, 0)
+        for (w, E) in Es
+            _add_minor_row!(d, w, E, i, j)
+        end
+        for (w, g) in Gs
+            _add_four_spin_row!(f, w, g, i, j)
+        end
+        diagQ += c[i, j] * G[i, j] + dot(d, f)
+    end
     Eq = tr(two_time_correlation(law, model, ℓ; time)) / N
     return Eq, (N + 2diagQ) / N^2
 end

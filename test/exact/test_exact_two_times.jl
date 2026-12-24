@@ -228,3 +228,14 @@ end
     @test_throws ArgumentError EG.activity_scgf(m, 0.1; time = :other)
     @test EG.two_time_correlation(law, m, 2.5; time = :continuous) isa Matrix{Float64}
 end
+
+@testset "ExactGlauber overlap: row by row = diagonal of two_time_pairs (N = 12)" begin
+    N = 12; rng = StableRNG(12)
+    m = EG.zero_field_chain(randn(rng, N - 1), 1.5)
+    for law0 in (EG.product_law(2 .* rand(rng, N) .- 1), EG.config_law(ones(Int, N))), ℓ in (0, 7, 1200)
+        law = EG.evolve_law(law0, m, 3N)
+        prs, Q = EG.two_time_pairs(law, m, ℓ)
+        Eq, Eq2 = EG.overlap_moments(law, m, ℓ)
+        @test Eq2 ≈ (N + 2 * sum(Q[p, p] for p in eachindex(prs))) / N^2 atol = 1e-12
+    end
+end
