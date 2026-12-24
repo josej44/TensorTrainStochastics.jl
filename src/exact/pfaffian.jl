@@ -43,13 +43,25 @@ function _swap_rc!(A, a, b)
     return A
 end
 
-# Pf(A) = p · Pf(C - u bᵀ + b uᵀ) for A = [0 p aᵀ; -p 0 bᵀ; -a -b C], u = a/p (rows k, k+1)
+# Pf(A) = p · Pf(C - u bᵀ + b uᵀ) for A = [0 p aᵀ; -p 0 bᵀ; -a -b C], u = a/p (rows k, k+1).
+# The pivot rows are copied first, so the rank-2 update runs down contiguous columns.
 function _eliminate!(A, k, p)
-    n = size(A, 1)
-    @inbounds for j in k+2:n
-        uj = A[k, j] / p; bj = A[k+1, j]
-        for i in k+2:n
-            A[i, j] += A[k+1, i] * uj - (A[k, i] / p) * bj
+    m = size(A, 1) - k - 1
+    m <= 0 && return A
+    u = Vector{ComplexF64}(undef, m); b = Vector{ComplexF64}(undef, m)
+    @inbounds for t in 1:m
+        u[t] = A[k, k+1+t] / p; b[t] = A[k+1, k+1+t]
+    end
+    return _rank2!(A, k + 1, u, b)
+end
+
+# A[off+i, off+j] += b_i u_j - u_i b_j for i, j in 1:length(u)
+function _rank2!(A, off, u, b)
+    m = length(u)
+    @inbounds for j in 1:m
+        uj = u[j]; bj = b[j]
+        @simd for i in 1:m
+            A[off+i, off+j] += b[i] * uj - u[i] * bj
         end
     end
     return A
@@ -331,9 +343,11 @@ function sample_config(law::GlauberLaw; rng::AbstractRNG = Random.default_rng())
     q = copy(law.w)
     σ = zeros(Int, N); s = 1; lp = 0.0
     c = Vector{ComplexF64}(undef, length(As))
+    u = Vector{ComplexF64}(undef, 2N); v = Vector{ComplexF64}(undef, 2N)
     for k in 1:N
+        r = 2k - 1                                  # rows r, r+1 hold bond k-1 (eliminated in place)
         for j in eachindex(As)
-            c[j] = As[j][1, 2]
+            c[j] = As[j][r, r+1]
         end
         up = clamp(real(sum(q[j] * (1 + c[j]) for j in eachindex(q))) / 2, 0.0, 1.0)
         e = rand(rng) < up ? 1 : -1
@@ -343,11 +357,14 @@ function sample_config(law::GlauberLaw; rng::AbstractRNG = Random.default_rng())
             q[j] *= (1 + e * c[j]) / 2 / p
         end
         if k < N
+            m = 2N - r - 1
             for j in eachindex(As)
-                A = As[j]; n = size(A, 1)
+                A = As[j]
                 piv = 1 + e * c[j]
-                u = e .* A[1, 3:n] ./ piv; v = A[2, 3:n]
-                As[j] = A[3:n, 3:n] .- u * transpose(v) .+ v * transpose(u)
+                @inbounds for t in 1:m
+                    u[t] = e * A[r, r+1+t] / piv; v[t] = A[r+1, r+1+t]
+                end
+                _rank2!(A, r + 1, view(u, 1:m), view(v, 1:m))
             end
         end
         s *= e; σ[k] = s
@@ -355,7 +372,6 @@ function sample_config(law::GlauberLaw; rng::AbstractRNG = Random.default_rng())
     return σ, lp
 end
 
-# Z on the bonds k0..k0+m-1 alone (no Y, no D)
 function _bond_Z(X::AbstractMatrix, k0::Integer, m::Integer)
     idx = [k0 + (a + 1) ÷ 2 for a in 0:2m-1]
     A = zeros(ComplexF64, 2m, 2m)
