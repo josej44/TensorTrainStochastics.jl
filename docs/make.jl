@@ -4,7 +4,7 @@ using Documenter
 DocMeta.setdocmeta!(TensorTrainStochastics, :DocTestSetup, :(using TensorTrainStochastics); recursive=true)
 
 makedocs(;
-    modules=[TensorTrainStochastics],
+    modules=[TensorTrainStochastics, TensorTrainStochastics.ExactGlauber],
     authors="josej44 <jose.diaz@matcom.uh.cu> and contributors",
     sitename="TensorTrainStochastics.jl",
     format=Documenter.HTML(;
@@ -14,6 +14,7 @@ makedocs(;
     ),
     pages=[
         "Home" => "index.md",
+        "ExactGlauber" => "exact_glauber.md",
     ],
 )
 

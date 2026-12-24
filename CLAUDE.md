@@ -55,13 +55,19 @@ Repo: https://github.com/josej44/TensorTrainStochastics.jl
 - `test/reference/`: `module ReferenceMC`, the Monte Carlo reference (not public API),
   used only to validate TT results; and `ExactGlauber.jl`, now only an alias that keeps the old
   `include` path working for tests and notebooks.
-- `src/exact/ExactGlauber.jl`: the submodule `TensorTrainStochastics.ExactGlauber` (the package
-  exports only the name `ExactGlauber`; the submodule keeps its own `using` lines). Exact results
-  for sequential Glauber on the chain with `h = 0` (one- and two-point recurrences, `G(2^k)` by squaring,
-  spectral `C_ii(t, 0)` and full propagator `B^t` (`exact_propagator`) valid up to `t ~ 2^64`, pure-chain closed forms with Bessel functions)
-  plus dense enumeration for `N ≤ 12` and any `h`. Its slow eigenvalues come from a bidiagonal
-  factorization with closed-form pivots (relative accuracy; a Float64 eigensolver can even get
-  their sign wrong). `SpecialFunctions` (`besselix`) is a package dependency because of it.
+- `src/exact/`: the submodule `TensorTrainStochastics.ExactGlauber` (the package exports only the
+  name `ExactGlauber`; use `using TensorTrainStochastics.ExactGlauber`; the submodule keeps its own
+  `using` lines). Exact results for sequential Glauber on the chain with `h = 0`, any signs of `J`:
+  - `ExactGlauber.jl` (A, migrated): recurrences for `m` and `G`, `G(2^k)` by squaring, `C_ii(t, 0)`
+    and `B^t` (`exact_propagator`) up to `t ~ 2^64`, pure-chain Bessel forms, dense enumeration
+    (`N ≤ 12`, any `h`). Slow eigenvalues from a bidiagonal factorization with closed-form pivots
+    (relative accuracy). `SpecialFunctions` (`besselix`) is a package dependency because of it.
+  - `laws.jl`, `pfaffian.jl`, `domains.jl` (B): `GlauberLaw`, a mixture of Pfaffian laws; one-time
+    moments, probabilities, exact samples, domains, walls, distances. `two_times.jl`: two-time
+    observables and response. `spectrum.jl`: rates, relaxation times, activity.
+  - `extremal.jl`: low-temperature APPROXIMATIONS (Blundell–Bray and basin wall profiles), not exact.
+  - Prototypes in Python (git-excluded) in `ref_exacto/`; docs page `docs/src/exact_glauber.md`;
+    example `examples/exact_glauber.jl`.
 
 ## API conventions
 - **Models.** `ChainModel(J, h, β)` (open chain, `length(J) == N-1`) and `GraphModel(A, β)`
@@ -112,6 +118,28 @@ Repo: https://github.com/josej44/TensorTrainStochastics.jl
   only Q = 2 is supported, N = 2 for functions that need N ≥ 3, unknown `update_rule`).
 - **Output**: library functions never print unless `verbose = true`.
 
+## Exact laws (ExactGlauber, h = 0)
+- **Laws**: X is `(N+1) × (N+1)` antisymmetric, index 1 is a ghost spin `+1`, `X[i+1, j+1] = E[σᵢσⱼ]`.
+  Continuous time `X(t) = X_eq + E (X0 - X_eq) Eᵀ`, `E = e^{Mt}` (plain transpose, complex `t`).
+  Discrete time (the main dynamics): Cauchy formula for `W^n`, nodes `z = n e^{iθ}`,
+  `K = ⌈9√n⌉ + 20`, only `θ ≤ 9/√n` when `n ≥ 45` (14–20 nodes for any `n`), whole circle below.
+  One discrete stage stores `θ ≥ 0` with doubled weights (`half = true`, take real parts); chained
+  stages use the full circle and multiply the numbers of components.
+- **Observables** linear in the law are `real(Σ w_j F(X_j))`; `m` and `G` need only the mean X.
+  Probabilities of bond patterns are `2^{-m} Pf(Y + D Z D)` (bond 0 is `σ₁` through the ghost);
+  one elimination gives every prefix; log scale per component, pivoting for a given configuration.
+- **Walls** are unsatisfied bonds, `sgn(Jᵢ) σᵢσᵢ₊₁ = -1` with `sgn(0) = +1` (the TT `wall_density`
+  counts a `J = 0` bond as 1/2). `wall_density`, `spatial_correlation` and `nsites` get methods for
+  `GlauberLaw` (same generic functions as the TT versions).
+- **`e^{Mt}`**: Padé scaling and squaring up to `_PADE_SWEEPS = 2^11` sweeps, spectral beyond;
+  `exact_propagator` for integer `t ≤ 2^11 N` steps is the Cauchy sum of Padé exponentials. The
+  spectral sum alone loses absolute accuracy at short times when couplings are very different
+  (`d_p/d_q` huge); for strongly disordered chains a residual ~2e-11 remains at long times.
+- **Accuracy** is absolute (~1e-13); relative accuracy of tiny probabilities degrades at low T
+  (`config_logprob` docstring has the measurements). Dense references: normalize `W^n` by its mass;
+  at `n = 2^20` compare with `BigFloat` (Float64 powers lose ~5e-13).
+- **Tests** (`test/exact/`) take ~5 min under `Pkg.test` (bounds checking): keep new cases small.
+
 ## Bugs fixed during the migration
 Each has a regression test; details and evidence are in `INVENTORY.md` (CLAUDE.md list 1–10, §1.5 A–J).
 - 1 `distribution_b_tt` default `swapfun`; 2 undefined `threshold_eraser`; 3, 4, 10 the params
@@ -154,7 +182,7 @@ Each has a regression test; details and evidence are in `INVENTORY.md` (CLAUDE.m
   Subfolder notebooks activate `joinpath(@__DIR__, "..")` and include `../../test/reference/…`.
 
 ## Open items
-- `examples/` (plots from `plots.jl`, `plot_two_Ntuples`) not migrated.
+- `examples/` has only `exact_glauber.jl`; the plots (`plots.jl`, `plot_two_Ntuples`) are not migrated.
 - Second-order marginals and the functions built on them reject N = 2 (could be supported).
 - `random_P0` has no `rng` keyword; `build_instance` and ReferenceMC use `MersenneTwister`
   (instances differ between Julia versions).
