@@ -123,9 +123,12 @@ end
     config_logprob(law, σ) -> Float64
 
 `log P(σ)` for a configuration `σ` (entries ±1), combined in log scale over the components
-(no underflow for large `N`). The accuracy is absolute on `P(σ)`: the relative accuracy of very
-small probabilities is worse, mostly at low temperature. Returns `-Inf` if rounding makes the
-mixture non-positive.
+(no underflow for large `N`). The accuracy is absolute on `P(σ)` (≤ 4e-13 measured up to β = 8).
+The relative accuracy of small probabilities is worse at low temperature: every unsatisfied bond
+costs a factor ~`e^{2β|J|}` (the entries `1 ± tanh βJ` cancel). Measured with `N = 6`,
+`J ∈ [1, 4]`: at β = 3 the relative error is ~1e-10 for `P ≥ 1e-6` and ~1e-5 for `P ~ 1e-12`; at
+β ≥ 4 probabilities below ~1e-16 have no relative accuracy, also for [`gibbs_law`](@ref) (use
+[`equilibrium_logprob`](@ref) there). Returns `-Inf` if rounding makes the mixture non-positive.
 """
 config_logprob(law::GlauberLaw, σ::AbstractVector{<:Integer}) = _segment_logprob(law, 0, _config_bonds(law, σ))
 
