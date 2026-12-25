@@ -28,7 +28,7 @@ General facts:
 | `absorb_z_into_matrices!` | aux | spread `z` over the cores | only used in inverse_function_test.ipynb |
 | `mult_sep_4`, `mult_sep_3` | aux | replica product of two TTs → joint TT on (x,y), combined index `x + Q(y-1)` | unique |
 | `inverse_tt(B,bond;steps)` | aux | Newton–Schulz 1/B | dup = inverse_function_test cell 10; trash has the old `(B,steps,bond)` argument order |
-| `inverse_tt_improve` | aux | Newton with per-step `normalize!`, returns `(X, z_acc)` | **unused anywhere** |
+| `inverse_tt_improve` | aux | Newton with per-step `normalize!`, returns `(X, z_acc)` | **unused anywhere**; migrated unexported and untested, then **deleted** (`inverse_tt` and `inverse_secant_tt` cover it) |
 | `inverse_secant_tt` | aux | secant iteration for 1/B | **bug 2**: calls undefined `threshold_eraser`. Notebook `inverse_secant_tt_` is the same function without that line |
 | `random_params`, `parallel_random_params` | initialization_params | random NamedTuple parameters | **bug 3** (`beta`/`beta_1` vs `betas`) |
 | `random_P0`, `parallel_random_P0_fixed`, `transform_init_cond_simple`, `transform_init_cond_multiple` | init | initial product distributions | unique |
@@ -176,7 +176,7 @@ No notebook calls `apply_metropolis_swap*` or `EnergySwap` directly. `tt_swap` i
 |---|---|
 | `core/parameters.jl` | `AbstractSpinModel`, `ChainModel`, `GraphModel`, accessors (§5) |
 | `core/initialization.jl` | `random_chain_model` (ex `random_params`) |
-| `core/tt_utilities.jl` | `identity_tensor_train`, `estimate_norm_tt` (internal), `divide_by_constant!`, `multiply_by_constant!`, `hadamard` (ex `Base.:*`), `absorb_z_into_matrices!` (internal), `replica_product` (ex `mult_sep_3/4`), `compose_transitions` (ex `mult_sep_transition`), `k_step_transition_tt`, `multi_step_transition_tt`, `inverse_tt`, `inverse_tt_improve` (unexported), `inverse_secant_tt` |
+| `core/tt_utilities.jl` | `identity_tensor_train`, `estimate_norm_tt` (internal), `divide_by_constant!`, `multiply_by_constant!`, `hadamard` (ex `Base.:*`), `absorb_z_into_matrices!` (internal), `replica_product` (ex `mult_sep_3/4`), `compose_transitions` (ex `mult_sep_transition`), `k_step_transition_tt`, `multi_step_transition_tt`, `inverse_tt`, `inverse_secant_tt` |
 | `distributions/initial_conditions.jl` | `random_P0`, `parallel_random_P0_fixed`, `transform_init_cond_simple/_multiple`, `_product_tt(P0)` (replaces 4 inline copies) |
 | `distributions/boltzmann.jl` | `boltzmann_tt`, `boltzmann_swap_tt`, `boltzmann_swap_n_tt` |
 | `lattices/graph_generation.jl` | `random_3regular`, `reorder_rcm`, `build_instance` |
