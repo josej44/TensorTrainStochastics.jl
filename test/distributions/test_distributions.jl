@@ -47,6 +47,17 @@ end
 
         Pp = parallel_random_P0_fixed(N)
         @test all(p -> length(p) == 4 && p[2] == 0 && p[3] == 0 && sum(p) ≈ 1, Pp)
+
+        # rng: the same seed gives the same result; without rng, the default generator as before
+        @test random_P0(N, 3; rng = StableRNG(7)) == random_P0(N, 3; rng = StableRNG(7))
+        @test parallel_random_P0_fixed(N; rng = StableRNG(7)) == parallel_random_P0_fixed(N; rng = StableRNG(7))
+        @test random_P0(N; rng = StableRNG(7)) != random_P0(N; rng = StableRNG(8))
+        Random.seed!(11); a = random_P0(N); b = parallel_random_P0_fixed(N)
+        Random.seed!(11); u = [rand(2) for _ in 1:N]; v = [[rand(), 0.0, 0.0, rand()] for _ in 1:N]
+        @test a == [x ./ sum(x) for x in u]
+        @test b == [x ./ sum(x) for x in v]
+        Random.seed!(11)
+        @test random_P0(N; rng = Random.default_rng()) == a
     end
     @test transform_init_cond_simple([0.2, 0.9]) ≈ [[0.8, 0.2], [0.1, 0.9]]
     @test transform_init_cond_multiple([0.2, 1.0]) ≈ [[0.8, 0.0, 0.0, 0.2], [0.0, 0.0, 0.0, 1.0]]
