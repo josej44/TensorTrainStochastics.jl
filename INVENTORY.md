@@ -28,7 +28,7 @@ General facts:
 | `absorb_z_into_matrices!` | aux | spread `z` over the cores | only used in inverse_function_test.ipynb |
 | `mult_sep_4`, `mult_sep_3` | aux | replica product of two TTs → joint TT on (x,y), combined index `x + Q(y-1)` | unique |
 | `inverse_tt(B,bond;steps)` | aux | Newton–Schulz 1/B | dup = inverse_function_test cell 10; trash has the old `(B,steps,bond)` argument order |
-| `inverse_tt_improve` | aux | Newton with per-step `normalize!`, returns `(X, z_acc)` | **unused anywhere** |
+| `inverse_tt_improve` | aux | Newton with per-step `normalize!`, returns `(X, z_acc)` | **unused anywhere**; migrated unexported and untested, then **deleted** (`inverse_tt` and `inverse_secant_tt` cover it) |
 | `inverse_secant_tt` | aux | secant iteration for 1/B | **bug 2**: calls undefined `threshold_eraser`. Notebook `inverse_secant_tt_` is the same function without that line |
 | `random_params`, `parallel_random_params` | initialization_params | random NamedTuple parameters | **bug 3** (`beta`/`beta_1` vs `betas`) |
 | `random_P0`, `parallel_random_P0_fixed`, `transform_init_cond_simple`, `transform_init_cond_multiple` | init | initial product distributions | unique |
@@ -51,7 +51,7 @@ General facts:
 | `full_tcorr_system(B)` | tte **and** time_correlation | ⟨σ₀σₜ⟩ and connected correlation | **dup, bug 5**: keep the time_correlation.jl version (⟨σ₀⟩⟨σₜ⟩). The notebooks ran the tte version (⟨σₜ⟩²). The two agree only when B₀ is stationary, which is how they were used |
 | `times_correlation_evolution` | tte `(A, B::TensorTrain, t, bond)`; time_correlation `(A, P0::Union{…}, t, bond, t_init=0)` | joint (σ₀,σₜ) evolution | **bug 6**. These are two *methods*, not an override. The TT method is the one the notebooks used (times_correlations*.ipynb, starting from a Boltzmann B). The Union method breaks for TT input and for `t_init ≠ 0` (`t_init` is never used) |
 | `full_subproducts_system`, `full_subproducts_system_2` | efficient_observables | left/right partial sums for 3-index / 4-index TTs | `_2` is the 4-index version of the same thing |
-| `full_marginals_system`, `full_second_order_marginals_system` | eo | single-site / nearest-pair marginals | unique |
+| `full_marginals_system`, `full_second_order_marginals_system` | eo | single-site / nearest-pair marginals | unique. The original second-order version indexed `right[2]`/`left[N-2]` and failed for N = 2; migrated with an `ArgumentError`, later extended to N = 2 (one contraction of the two cores) |
 | `full_simple_ev_system`, `marginal_ev_system` | eo | ⟨σᵢ⟩ for one chain / two replicas | unique |
 | `correlation_next_pairs_simple`, `second_moment_system`, `correlation_between_spins_system` | eo | ⟨σᵢσᵢ₊₁⟩, Pearson correlation | unique |
 | `energy_function`, `energy_function_simple` | eo | ⟨E⟩ for two replicas / one chain | unique |
@@ -176,7 +176,7 @@ No notebook calls `apply_metropolis_swap*` or `EnergySwap` directly. `tt_swap` i
 |---|---|
 | `core/parameters.jl` | `AbstractSpinModel`, `ChainModel`, `GraphModel`, accessors (§5) |
 | `core/initialization.jl` | `random_chain_model` (ex `random_params`) |
-| `core/tt_utilities.jl` | `identity_tensor_train`, `estimate_norm_tt` (internal), `divide_by_constant!`, `multiply_by_constant!`, `hadamard` (ex `Base.:*`), `absorb_z_into_matrices!` (internal), `replica_product` (ex `mult_sep_3/4`), `compose_transitions` (ex `mult_sep_transition`), `k_step_transition_tt`, `multi_step_transition_tt`, `inverse_tt`, `inverse_tt_improve` (unexported), `inverse_secant_tt` |
+| `core/tt_utilities.jl` | `identity_tensor_train`, `estimate_norm_tt` (internal), `divide_by_constant!`, `multiply_by_constant!`, `hadamard` (ex `Base.:*`), `absorb_z_into_matrices!` (internal), `replica_product` (ex `mult_sep_3/4`), `compose_transitions` (ex `mult_sep_transition`), `k_step_transition_tt`, `multi_step_transition_tt`, `inverse_tt`, `inverse_secant_tt` |
 | `distributions/initial_conditions.jl` | `random_P0`, `parallel_random_P0_fixed`, `transform_init_cond_simple/_multiple`, `_product_tt(P0)` (replaces 4 inline copies) |
 | `distributions/boltzmann.jl` | `boltzmann_tt`, `boltzmann_swap_tt`, `boltzmann_swap_n_tt` |
 | `lattices/graph_generation.jl` | `random_3regular`, `reorder_rcm`, `build_instance` |

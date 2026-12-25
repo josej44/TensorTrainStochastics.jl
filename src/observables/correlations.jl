@@ -4,7 +4,7 @@
     correlation_next_pairs_simple(bt) -> Vector{Float64}
 
 Nearest-neighbour moments `⟨σᵢ σᵢ₊₁⟩`, `i = 1, …, N-1`, of a single-chain normalized
-distribution. Requires `N ≥ 3`.
+distribution.
 
 # Example
 ```julia

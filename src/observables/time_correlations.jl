@@ -78,10 +78,7 @@ function times_correlation_evolution(
     )
 
     # Lag 1: lift B to the joint (σ₀, σ₁)
-    B = map(zip(A.tensors, B.tensors)) do (A_i, B_i)
-            @tullio new_[m1, m2, n1, n2, σ, σ_next] := A_i[m1, n1, σ, σ_next] * B_i[m2, n2, σ]
-            @cast _[(m1, m2), (n1, n2), σ, σ_next] := new_[m1, m2, n1, n2, σ, σ_next]
-    end |> TensorTrain
+    B = joint_from_operator(B, A)
 
     normalize!(B)
 
@@ -95,13 +92,7 @@ function times_correlation_evolution(
     next!(progress)
     for _ in 2:t
         # Time evolution of σₜ (σ₀ is carried along)
-        B = map(zip(A.tensors, B.tensors)) do (A_i, B_i)
-            @tullio new_[m1, m2, n1, n2, σ_0, σ_next] := A_i[m1, n1, σ, σ_next] * B_i[m2, n2, σ_0, σ]
-            @cast _[(m1, m2), (n1, n2), σ_0, σ_next] := new_[m1, m2, n1, n2, σ_0, σ_next]
-        end |> TensorTrain
-
-        normalize_eachmatrix!(B)
-        compress!(B; svd_trunc = TruncBond(bond))
+        B = apply_to_second(B, A; bond)
 
         normalize!(B)
 
@@ -147,10 +138,7 @@ function times_correlation_evolution_exp(
     )
 
     # Lag 1: lift B to the joint (σ₀, σ₁), using the original (unsquared) operator
-    B = map(zip(A.tensors, B.tensors)) do (A_i, B_i)
-            @tullio new_[m1, m2, n1, n2, σ, σ_next] := A_i[m1, n1, σ, σ_next] * B_i[m2, n2, σ]
-            @cast _[(m1, m2), (n1, n2), σ, σ_next] := new_[m1, m2, n1, n2, σ, σ_next]
-    end |> TensorTrain
+    B = joint_from_operator(B, A)
 
     normalize!(B)
 
@@ -168,13 +156,7 @@ function times_correlation_evolution_exp(
         compress!(A; svd_trunc = TruncBond(bond))
 
         # Time evolution of σₜ (σ₀ is carried along)
-        B = map(zip(A.tensors, B.tensors)) do (A_i, B_i)
-            @tullio new_[m1, m2, n1, n2, σ_0, σ_next] := A_i[m1, n1, σ, σ_next] * B_i[m2, n2, σ_0, σ]
-            @cast _[(m1, m2), (n1, n2), σ_0, σ_next] := new_[m1, m2, n1, n2, σ_0, σ_next]
-        end |> TensorTrain
-
-        normalize_eachmatrix!(B)
-        compress!(B; svd_trunc = TruncBond(bond))
+        B = apply_to_second(B, A; bond)
 
         normalize!(B)
 
@@ -192,3 +174,90 @@ end
 
 times_correlation_evolution_exp(A::TensorTrain, P0::Vector{Vector{Float64}}, k::Int, bond::Int; verbose::Bool = false) =
     times_correlation_evolution_exp(A, _product_tt(P0), k, bond; verbose)
+
+# ---------------------------------------------------------------------------
+# Joint law of (σ(s), σ(t)) built from transition operators
+# ---------------------------------------------------------------------------
+
+"""
+    joint_from_operator(P0, A) -> TensorTrain
+
+Joint law `J(x, y) = P0(x) A(x, y)` of the configuration at time `0` (`x`, drawn from `P0`)
+and after the operator `A` (`y`), as a tensor train with two physical indices per site
+(cores `[left, right, x, y]`, bond `bond(P0) × bond(A)`). With `A = W^t` this is the law of
+`(σ(0), σ(t))`: from the uniform law (`P0` of bond 1) it is the operator itself up to a
+constant; from a Boltzmann `P0` the bond is `2 × bond(A)`.
+
+`P0` is a 3-index tensor train (e.g. a normalized `boltzmann_tt`) or a product law
+`P0::Vector{Vector{Float64}}`. The result is not normalized: call `normalize!` before
+[`full_tcorr_system`](@ref), which then gives `⟨σᵢ(0)σᵢ(t)⟩` and the connected version
+`⟨σᵢ(0)σᵢ(t)⟩ - ⟨σᵢ(0)⟩⟨σᵢ(t)⟩` for every site.
+
+# Example
+```julia
+J = joint_from_operator([[0.5, 0.5] for _ in 1:N], A_t); normalize!(J)
+C, C_connected = full_tcorr_system(J)
+```
+"""
+function joint_from_operator(P0::TensorTrain{F,3}, A::TensorTrain{G,4}) where {F,G}
+    length(P0) == length(A) ||
+        throw(ArgumentError("P0 has $(length(P0)) sites and A has $(length(A))"))
+    size(P0[1], 3) == size(A[1], 3) ||
+        throw(ArgumentError("P0 and the input index of A have different dimensions"))
+    cores = map(zip(A.tensors, P0.tensors)) do (A_i, B_i)
+        @tullio new_[m1, m2, n1, n2, σ, σ_next] := A_i[m1, n1, σ, σ_next] * B_i[m2, n2, σ]
+        @cast _[(m1, m2), (n1, n2), σ, σ_next] := new_[m1, m2, n1, n2, σ, σ_next]
+    end
+    return TensorTrain(cores; z = A.z * P0.z)
+end
+
+joint_from_operator(P0::Vector{Vector{Float64}}, A::TensorTrain) = joint_from_operator(_product_tt(P0), A)
+
+"""
+    apply_to_second(Jt, A; bond=0) -> TensorTrain
+
+Apply the transition operator `A` to the second index of the joint law `Jt(x, y)`:
+`(Jt A)(x, y') = Σ_y Jt(x, y) A(y, y')`. If `Jt` is the law of `(σ(s), σ(t))` and `A = W^u`,
+the result is the law of `(σ(s), σ(t + u))`. The cores are rescaled
+(`normalize_eachmatrix!`) and, if `bond > 0`, compressed to `bond`; the result is not
+normalized.
+
+# Example
+```julia
+J = joint_from_operator(P_s, A_u)        # (σ(s), σ(s + u))
+J = apply_to_second(J, A_v; bond = 32)   # (σ(s), σ(s + u + v))
+```
+"""
+function apply_to_second(Jt::TensorTrain{F,4}, A::TensorTrain{G,4}; bond::Integer = 0) where {F,G}
+    length(Jt) == length(A) ||
+        throw(ArgumentError("Jt has $(length(Jt)) sites and A has $(length(A))"))
+    bond >= 0 || throw(ArgumentError("bond must be ≥ 0, got $bond"))
+    cores = map(zip(A.tensors, Jt.tensors)) do (A_i, B_i)
+        @tullio new_[m1, m2, n1, n2, σ_0, σ_next] := A_i[m1, n1, σ, σ_next] * B_i[m2, n2, σ_0, σ]
+        @cast _[(m1, m2), (n1, n2), σ_0, σ_next] := new_[m1, m2, n1, n2, σ_0, σ_next]
+    end
+    J = TensorTrain(cores; z = A.z * Jt.z)
+    normalize_eachmatrix!(J)
+    bond > 0 && compress!(J; svd_trunc = TruncBond(bond))
+    return J
+end
+
+"""
+    input_marginal(Jt) -> TensorTrain
+    output_marginal(Jt) -> TensorTrain
+
+Marginals of a joint law (or of a transition operator) `Jt(x, y)`: `Σ_y Jt(x, ·)` (first
+index) and `Σ_x Jt(·, y)` (second index), as 3-index tensor trains with the same bonds.
+For `joint_from_operator(P0, W^t)`, `output_marginal` is the law at time `t`; for an operator
+`A`, `input_marginal(A)(x) = Σ_y A(x, y)` is `1` for a stochastic matrix.
+
+# Example
+```julia
+P_t = output_marginal(joint_from_operator(P0, A_t)); normalize!(P_t)
+```
+"""
+input_marginal(Jt::TensorTrain{F,4}) where F =
+    TensorTrain([dropdims(sum(c; dims = 4); dims = 4) for c in Jt.tensors]; z = Jt.z)
+
+output_marginal(Jt::TensorTrain{F,4}) where F =
+    TensorTrain([dropdims(sum(c; dims = 3); dims = 3) for c in Jt.tensors]; z = Jt.z)

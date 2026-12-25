@@ -28,20 +28,15 @@ end
     @test full_marginals_system(B) ≈ marginals(B)                     # TensorTrains cross-check
     @test full_simple_ev_system(B) ≈ ex.mag
 
-    if N == 2
-        @test_throws ArgumentError full_second_order_marginals_system(B)
-        @test_throws ArgumentError correlation_next_pairs_simple(B)
-        @test_throws ArgumentError energy_function_simple(B, m)
-    else
-        P2 = full_second_order_marginals_system(B)
-        @test P2 ≈ ex.pair
-        tv = twovar_marginals(B)
-        @test all(P2[i] ≈ tv[i, i+1] for i in 1:N-1)                   # TensorTrains cross-check
-        @test correlation_next_pairs_simple(B) ≈ ex.nn
-        @test energy_function_simple(B, m) ≈ ex.E
-        obs = system_description_over_time_simple([B, B], m)
-        @test obs.full_expected_values_t[2] ≈ ex.mag && obs.energy_t[1] ≈ ex.E
-    end
+    P2 = full_second_order_marginals_system(B)
+    @test length(P2) == N - 1 && P2 ≈ ex.pair
+    @test full_second_order_marginals_system(B, (left, right), true) ≈ ex.pair
+    tv = twovar_marginals(B)
+    @test all(P2[i] ≈ tv[i, i+1] for i in 1:N-1)                       # TensorTrains cross-check
+    @test correlation_next_pairs_simple(B) ≈ ex.nn
+    @test energy_function_simple(B, m) ≈ ex.E
+    obs = system_description_over_time_simple([B, B], m)
+    @test obs.full_expected_values_t[2] ≈ ex.mag && obs.energy_t[1] ≈ ex.E
 
     # spatial correlation C(r) = mean_i ⟨σᵢσᵢ₊ᵣ⟩
     for r in 1:N-1
@@ -76,24 +71,20 @@ end
     @test all(ev[i][1] ≈ expv((x, y) -> σmap(x[i])) && ev[i][2] ≈ expv((x, y) -> σmap(y[i])) for i in 1:N)
     @test_throws ArgumentError marginal_ev_system([[0.5, 0.5]])
 
-    if N == 2
-        @test_throws ArgumentError system_description(B12, m1)
-    else
-        sm = second_moment_system(full_second_order_marginals_system(B12))
-        @test all(sm[i][1] ≈ expv((x, y) -> σmap(x[i]) * σmap(x[i+1])) &&
-                  sm[i][2] ≈ expv((x, y) -> σmap(y[i]) * σmap(y[i+1])) for i in 1:N-1)
-        corr = correlation_between_spins_system(sm, ev)
-        pearson(a, b, c) = (a - b * c) / sqrt(abs(1 - b^2) * abs(1 - c^2))
-        @test all(corr[i][1] ≈ pearson(sm[i][1], ev[i][1], ev[i+1][1]) for i in 1:N-1)
-        E = energy_function(ev, sm, m1)
-        @test E[1] ≈ expv((x, y) -> chain_energy(m1, x)) && E[2] ≈ expv((x, y) -> chain_energy(m1, y))
+    sm = second_moment_system(full_second_order_marginals_system(B12))
+    @test all(sm[i][1] ≈ expv((x, y) -> σmap(x[i]) * σmap(x[i+1])) &&
+              sm[i][2] ≈ expv((x, y) -> σmap(y[i]) * σmap(y[i+1])) for i in 1:N-1)
+    corr = correlation_between_spins_system(sm, ev)
+    pearson(a, b, c) = (a - b * c) / sqrt(abs(1 - b^2) * abs(1 - c^2))
+    @test all(corr[i][1] ≈ pearson(sm[i][1], ev[i][1], ev[i+1][1]) for i in 1:N-1)
+    E = energy_function(ev, sm, m1)
+    @test E[1] ≈ expv((x, y) -> chain_energy(m1, x)) && E[2] ≈ expv((x, y) -> chain_energy(m1, y))
 
-        obs = system_description(B12, m1)
-        @test obs.energy == E && obs.full_expected_values == ev && obs.full_correlations == corr
-        obs_t = system_description_over_time([B12, B12], m1)
-        @test length(obs_t.energy_t) == 2 && obs_t.energy_t[2] == E
-        @test obs_t.full_marginals_t[1] == obs.full_marginals
-    end
+    obs = system_description(B12, m1)
+    @test obs.energy == E && obs.full_expected_values == ev && obs.full_correlations == corr
+    obs_t = system_description_over_time([B12, B12], m1)
+    @test length(obs_t.energy_t) == 2 && obs_t.energy_t[2] == E
+    @test obs_t.full_marginals_t[1] == obs.full_marginals
 end
 
 @testset "time correlations = dense (N = $N)" for N in (2, 3)

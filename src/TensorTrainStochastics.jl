@@ -41,6 +41,8 @@ include("observables/energy.jl")
 include("observables/time_correlations.jl")
 include("observables/clusters.jl")
 include("observables/system_description.jl")
+include("observables/walls.jl")
+include("observables/diagnostics.jl")
 
 # ---- general graphs ----
 include("graphs/ordering.jl")
@@ -48,6 +50,9 @@ include("graphs/instance.jl")
 include("graphs/compression.jl")
 include("graphs/boltzmann.jl")
 include("graphs/observables.jl")
+
+# ---- exact results (submodule; its own `using` lines are inside it) ----
+include("exact/ExactGlauber.jl")
 
 # ---- utils ----
 include("utils.jl")
@@ -80,7 +85,7 @@ export build_parallel_transition_tt, build_sequential_transition_tt,
        build_transition_tensortrain, parallel_transition_tensor_train
 
 # evolution
-export distribution_b_tt, distribution_b_tt_exp
+export distribution_b_tt, distribution_b_tt_exp, squaring_sequence
 export ConstantSwap, EnergySwap, no_swap, tt_swap
 
 # observables
@@ -89,12 +94,18 @@ export full_subproducts_system, full_marginals_system, full_second_order_margina
 export correlation_next_pairs_simple, second_moment_system, correlation_between_spins_system,
        spatial_correlation
 export energy_function, energy_function_simple, min_energy_config
-export full_tcorr_system, times_correlation_evolution, times_correlation_evolution_exp
+export full_tcorr_system, times_correlation_evolution, times_correlation_evolution_exp,
+       joint_from_operator, apply_to_second, input_marginal, output_marginal
+export wall_density, central_window
+export tt_norm, transition_diagnostics
 export portion_of_TT, cluster_size_prob
 export system_description, system_description_over_time, system_description_over_time_simple
 
 # general graphs
 export GraphInstance, separator_profile, order_min_frontier, to_original_labels, to_instance_labels
 export edge_correlations
+
+# exact results for the zero-field chain (submodule: only its name is exported)
+export ExactGlauber
 
 end # module

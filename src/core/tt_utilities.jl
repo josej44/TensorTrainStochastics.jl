@@ -300,45 +300,6 @@ function inverse_tt(B, bond; tol::Real = 1e-12, maxsteps::Int = 100, steps = not
     return Bn
 end
 
-# Newton variant with per-step `normalize!`; returns `(X, z_acc)`.
-# Unused in the original code; kept unexported.
-function inverse_tt_improve(B, bond; steps = 150, verbose::Bool = false)
-    normalize_eachmatrix!(B)
-    B0 = 1 / estimate_norm_tt(B)
-    verbose && @show B0
-
-    # Bn = B0 * (2I - B0 * B)
-    temp = multiply_by_constant!(deepcopy(B), B0)
-    two = multiply_by_constant!(identity_tensor_train(B), 2)
-    Bn = multiply_by_constant!(two - temp, B0)
-
-    z_ = 1.0
-    z_acc = Logarithmic(1.0)
-    progress = Progress(steps; enabled = verbose)
-    for t in 1:steps
-        # X_{n+1} = X_n * (2I - B * X_n)
-        temp1 = hadamard(B, Bn)
-        normalize_eachmatrix!(temp1)
-        compress!(temp1; svd_trunc = TruncBond(bond))
-
-        two_ = deepcopy(two)
-        two_ = multiply_by_constant!(two_, z_)
-        Bnn = two_ - temp1
-
-        Bn = hadamard(Bnn, Bn)
-
-        normalize_eachmatrix!(Bn)
-        z_ = normalize!(Bn)
-        compress!(Bn; svd_trunc = TruncBond(bond))
-        z_acc *= z_^2
-
-        verbose && @show estimate_norm_tt(Bn) Bn.z
-        next!(progress)
-    end
-    normalize_eachmatrix!(Bn)
-    return Bn, z_acc
-end
-
 """
     inverse_secant_tt(B, bond; tol=1e-12, maxsteps=100, steps=nothing, verbose=false)
 
@@ -430,3 +391,15 @@ function inverse_secant_tt(B, bond; tol::Real = 1e-12, maxsteps::Int = 100, step
 
     return X
 end
+
+# Operator P(x) Q(y) from two 3-index TTs.
+function _outer_operator(P::TensorTrain{F,3}, Q::TensorTrain{G,3}) where {F,G}
+    cores = map(zip(P.tensors, Q.tensors)) do (p, q)
+        @tullio s[i, k, i2, k2, x, y] := p[i, i2, x] * q[k, k2, y]
+        reshape(s, size(p, 1) * size(q, 1), size(p, 2) * size(q, 2), size(p, 3), size(q, 3))
+    end
+    return TensorTrain(cores; z = P.z * Q.z)
+end
+
+# Sᵀ(x, y) = S(y, x): exchange the two physical indices of every core.
+_transpose_operator(S::TensorTrain{F,4}) where F = TensorTrain([permutedims(c, (1, 2, 4, 3)) for c in S.tensors]; z = S.z)

@@ -31,7 +31,7 @@ end
 """
     energy_function_simple(bt, model::ChainModel) -> Float64
 
-Expected energy `⟨E⟩` of a single-chain normalized distribution. Requires `N ≥ 3`.
+Expected energy `⟨E⟩` of a single-chain normalized distribution.
 
 # Example
 ```julia

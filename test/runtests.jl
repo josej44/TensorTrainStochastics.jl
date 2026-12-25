@@ -24,9 +24,13 @@ include("helpers.jl")
     end
     @testset "evolution" begin
         include("evolution/test_evolution.jl")
+        include("evolution/test_squaring.jl")
     end
     @testset "observables" begin
         include("observables/test_observables.jl")
+        include("observables/test_joint.jl")
+        include("observables/test_walls.jl")
+        include("observables/test_diagnostics.jl")
     end
     @testset "graphs" begin
         include("graphs/test_ordering.jl")
@@ -38,5 +42,9 @@ include("helpers.jl")
     end
     @testset "ExactGlauber" begin
         include("reference/test_exact_glauber.jl")
+        include("exact/test_exact_laws.jl")
+        include("exact/test_exact_two_times.jl")
+        include("exact/test_exact_lowT.jl")
+        include("exact/test_exact_extremal.jl")
     end
 end
