@@ -51,7 +51,7 @@ General facts:
 | `full_tcorr_system(B)` | tte **and** time_correlation | ⟨σ₀σₜ⟩ and connected correlation | **dup, bug 5**: keep the time_correlation.jl version (⟨σ₀⟩⟨σₜ⟩). The notebooks ran the tte version (⟨σₜ⟩²). The two agree only when B₀ is stationary, which is how they were used |
 | `times_correlation_evolution` | tte `(A, B::TensorTrain, t, bond)`; time_correlation `(A, P0::Union{…}, t, bond, t_init=0)` | joint (σ₀,σₜ) evolution | **bug 6**. These are two *methods*, not an override. The TT method is the one the notebooks used (times_correlations*.ipynb, starting from a Boltzmann B). The Union method breaks for TT input and for `t_init ≠ 0` (`t_init` is never used) |
 | `full_subproducts_system`, `full_subproducts_system_2` | efficient_observables | left/right partial sums for 3-index / 4-index TTs | `_2` is the 4-index version of the same thing |
-| `full_marginals_system`, `full_second_order_marginals_system` | eo | single-site / nearest-pair marginals | unique |
+| `full_marginals_system`, `full_second_order_marginals_system` | eo | single-site / nearest-pair marginals | unique. The original second-order version indexed `right[2]`/`left[N-2]` and failed for N = 2; migrated with an `ArgumentError`, later extended to N = 2 (one contraction of the two cores) |
 | `full_simple_ev_system`, `marginal_ev_system` | eo | ⟨σᵢ⟩ for one chain / two replicas | unique |
 | `correlation_next_pairs_simple`, `second_moment_system`, `correlation_between_spins_system` | eo | ⟨σᵢσᵢ₊₁⟩, Pearson correlation | unique |
 | `energy_function`, `energy_function_simple` | eo | ⟨E⟩ for two replicas / one chain | unique |

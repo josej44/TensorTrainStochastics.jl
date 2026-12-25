@@ -6,7 +6,7 @@
 All equal-time observables of a normalized two-replica distribution `B`, as a NamedTuple:
 `full_marginals`, `full_second_order_marginals`, `full_expected_values`,
 `full_second_moments`, `full_correlations`, `energy` (one entry per replica where
-applicable). Requires `N ≥ 3`.
+applicable).
 
 # Example
 ```julia
@@ -64,7 +64,7 @@ end
     system_description_over_time_simple(B_t, model::ChainModel)
 
 Single-chain version: NamedTuple with `full_expected_values_t` (magnetizations per site)
-and `energy_t` for every distribution in `B_t`. Requires `N ≥ 3`.
+and `energy_t` for every distribution in `B_t`.
 
 # Example
 ```julia

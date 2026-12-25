@@ -100,7 +100,7 @@ end
 
 Joint marginals `P(xᵢ, xᵢ₊₁)` of every pair of consecutive sites of the normalized
 distribution `B` (matrices of size `q × q`, `i = 1, …, N-1`). Arguments as in
-[`full_marginals_system`](@ref). Requires `N ≥ 3` (an `ArgumentError` is thrown for `N = 2`).
+[`full_marginals_system`](@ref) (with `N = 2` the subproducts are not used).
 
 # Example
 ```julia
@@ -109,7 +109,11 @@ P2 = full_second_order_marginals_system(B)   # P2[i][a, b] = P(xᵢ = a, xᵢ₊
 """
 function full_second_order_marginals_system(B, full_subprod_system = 1, full_system_already_compute = false)
     N = length(B.tensors)
-    N >= 3 || throw(ArgumentError("full_second_order_marginals_system needs N ≥ 3 sites, got N = $N"))
+    N >= 2 || throw(ArgumentError("full_second_order_marginals_system needs N ≥ 2 sites, got N = $N"))
+    if N == 2
+        @tullio corr_2[a, b] := B.tensors[1][i, j, a] * B.tensors[2][j, k, b]
+        return [corr_2]
+    end
 
     if full_system_already_compute == false
         left, right = full_subproducts_system(B)
