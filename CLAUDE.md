@@ -184,12 +184,16 @@ Each has a regression test; details and evidence are in `INVENTORY.md` (CLAUDE.m
 
 ## Open items
 - `examples/` has only `exact_glauber.jl`; the plots (`plots.jl`, `plot_two_Ntuples`) are not migrated.
-- Second-order marginals and the functions built on them reject N = 2 (could be supported).
-- `random_P0` has no `rng` keyword; `build_instance` and ReferenceMC use `MersenneTwister`
-  (instances differ between Julia versions).
-- `inverse_tt_improve` is unexported, untested and looks suspect.
-- No narrative documentation yet: the README has only the template badges and `docs/` only the
-  `@autodocs` index (docstrings appear, but there is no guide or example page).
+- No narrative documentation for the main package: the README has only the template badges and
+  `docs/` the `@autodocs` index (over Documenter's size warning) plus the ExactGlauber page.
+- `build_instance` and ReferenceMC use `MersenneTwister` (instances differ between Julia versions).
+- ExactGlauber, deliberately not done:
+  - relative accuracy of tiny probabilities at low T: it needs `1 - |G|` stored and the Pfaffians
+    redone; absolute accuracy is enough to validate the TT;
+  - `wall_number_distribution` below O(N⁴): no stable route known (the eigenvalue pairing of
+    `Y⁻¹Z` failed); fine for N ≤ 128;
+  - never prune components of chained protocols by the size of their weight: with `n < 45` some
+    nodes have tiny weights but very large complex laws, and the product does count.
 
 ## Where the original code is (reference only)
 `/media/julian/Nuevo vol/UNIVERSIDAD/Investigación_Mulet/Parallel_Tempering_Italia/Codigos_version_2/MPT_Parallel_Tempering`
