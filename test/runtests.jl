@@ -44,6 +44,7 @@ include("helpers.jl")
         include("reference/test_exact_glauber.jl")
         include("exact/test_exact_laws.jl")
         include("exact/test_exact_two_times.jl")
+        include("exact/test_exact_lowT.jl")
         include("exact/test_exact_extremal.jl")
     end
 end
